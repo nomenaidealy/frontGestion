@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import Vide from '@/components/ui/Vide.vue'
 import Chargement from '@/components/ui/Chargement.vue'
 
-const f = reactive({ q: '', du: '', au: '', resultat: '' })
+const f = reactive({ q: '', module: '', du: '', au: '', resultat: '' })
 const lignes = ref(null)
 async function charger() { lignes.value = null; lignes.value = await adminApi.audit({ ...f, limite: 300 }) }
 let minuteur
@@ -21,6 +21,9 @@ onMounted(charger)
     <label class="small muted" for="du">Du</label><input id="du" v-model="f.du" type="date" class="form-control form-control-sm w-auto">
     <label class="small muted" for="au">au</label><input id="au" v-model="f.au" type="date" class="form-control form-control-sm w-auto">
     <div class="segment">
+      <button v-for="[k, l] in [['', 'Tous modules'], ['RH', 'RH'], ['APPROVISIONNEMENT', 'Approvisionnement']]" :key="k" type="button" :class="{ on: f.module === k }" @click="f.module = k">{{ l }}</button>
+    </div>
+    <div class="segment">
       <button v-for="[k, l] in [['', 'Tout'], ['SUCCES', 'Réussies'], ['ECHEC', 'Refusées']]" :key="k" type="button" :class="{ on: f.resultat === k }" @click="f.resultat = k">{{ l }}</button>
     </div>
   </div>
@@ -29,10 +32,11 @@ onMounted(charger)
     <Vide v-else-if="!lignes.length" titre="Aucune action" texte="Aucune action ne correspond à ces filtres." />
     <div v-else class="table-responsive">
       <table class="table table-sm">
-        <thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Détail</th><th>Résultat</th></tr></thead>
+        <thead><tr><th>Date</th><th>Module</th><th>Utilisateur</th><th>Action</th><th>Détail</th><th>Résultat</th></tr></thead>
         <tbody>
           <tr v-for="j in lignes" :key="j.id">
             <td class="nowrap">{{ dateHeure(j.dateAction) }}</td>
+            <td><span class="status" :class="j.module === 'APPROVISIONNEMENT' ? 'brand' : 'info'">{{ j.module || 'RH' }}</span></td>
             <td>{{ j.login || 'Anonyme' }}<span class="cell-sub">{{ j.adresseIp }}</span></td>
             <td class="cell-main">{{ j.action }}</td>
             <td><code>{{ j.methode }} {{ j.chemin }}</code></td>

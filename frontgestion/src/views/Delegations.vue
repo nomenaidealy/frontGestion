@@ -4,7 +4,7 @@ import { delegationsApi } from '@/api/delegations'
 import { adminApi } from '@/api/admin'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
-import { aujourdhui, dateFr } from '@/utils/format'
+import { aujourdhui, dateFr, PERIMETRES_DELEGATION } from '@/utils/format'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import Statut from '@/components/ui/Statut.vue'
 import Vide from '@/components/ui/Vide.vue'
@@ -18,7 +18,7 @@ const toutes = ref(false)
 const liste = ref(null)
 const comptes = ref([])
 const nouvelle = ref(false)
-const form = reactive({ delegue: null, dateDebut: aujourdhui(), dateFin: '' })
+const form = reactive({ delegue: null, dateDebut: aujourdhui(), dateFin: '', perimetre: 'TOUT' })
 const erreur = ref('')
 
 async function charger() { liste.value = null; liste.value = toutes.value ? await delegationsApi.toutes() : await delegationsApi.mes() }
@@ -31,7 +31,7 @@ async function creer() {
   erreur.value = ''
   if (!form.delegue || !form.dateDebut || !form.dateFin) { erreur.value = 'Choisissez le délégué et la période.'; return }
   try {
-    await delegationsApi.creer(form.dateDebut, form.dateFin, form.delegue)
+    await delegationsApi.creer(form.dateDebut, form.dateFin, form.delegue, form.perimetre)
     toast.ok('Délégation enregistrée')
     nouvelle.value = false
     charger()
@@ -57,10 +57,11 @@ async function arreter(d) {
     <Vide v-else-if="!liste.length" titre="Aucune délégation" texte="Vos délégations données ou reçues apparaîtront ici." />
     <div v-else class="table-responsive">
       <table class="table align-middle">
-        <thead><tr><th>De</th><th>À</th><th>Période</th><th>Statut</th><th></th></tr></thead>
+        <thead><tr><th>De</th><th>À</th><th>Périmètre</th><th>Période</th><th>Statut</th><th></th></tr></thead>
         <tbody>
           <tr v-for="d in liste" :key="d.id">
             <td class="cell-main">{{ d.delegant }}</td><td>{{ d.delegue }}</td>
+            <td><span class="status info">{{ PERIMETRES_DELEGATION[d.perimetre] || d.perimetre || 'Tout' }}</span></td>
             <td>du {{ dateFr(d.dateDebut) }} au {{ dateFr(d.dateFin) }}</td>
             <td><Statut type="delegation" :valeur="d.statut" /></td>
             <td class="text-end">
@@ -86,6 +87,12 @@ async function arreter(d) {
       </div>
       <div><label class="form-label" for="dd">Du</label><input id="dd" v-model="form.dateDebut" type="date" class="form-control"></div>
       <div><label class="form-label" for="df">Au</label><input id="df" v-model="form.dateFin" type="date" :min="form.dateDebut" class="form-control"></div>
+      <div class="full">
+        <label class="form-label" for="dp">Périmètre</label>
+        <select id="dp" v-model="form.perimetre" class="form-select">
+          <option v-for="(l, k) in PERIMETRES_DELEGATION" :key="k" :value="k">{{ l }}</option>
+        </select>
+      </div>
     </div>
     <template #pied>
       <button type="button" class="btn btn-light" @click="nouvelle = false">Annuler</button>

@@ -20,10 +20,11 @@ async function request(method, url, body, { asText = false } = {}) {
     body: body === undefined ? undefined : (estFormData ? body : JSON.stringify(body)),
   })
 
-  // Non connecté : l'AuthInterceptor du back redirige vers la page de login HTML
-  if (res.redirected && res.url.includes('/auth/login')) throw new NonConnecteError()
-  // 401 sur /auth/* (mauvais mot de passe, compte non validé) : on garde le message du back
-  if (res.status === 401 && !url.startsWith('/auth/')) throw new NonConnecteError()
+  // Non connecté : l'AuthInterceptor du back redirige vers la page de login HTML ou renvoie 401
+  if ((res.redirected && res.url.includes('/auth/login')) || (res.status === 401 && !url.startsWith('/auth/'))) {
+    window.dispatchEvent(new CustomEvent('sirh:non-connecte'))
+    throw new NonConnecteError()
+  }
 
   if (!res.ok) {
     let message = `Erreur ${res.status}`

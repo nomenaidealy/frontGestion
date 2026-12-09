@@ -1,0 +1,63 @@
+// Droits d'accès aux pages, menus et actions — source unique côté front.
+// Reflète la matrice « Qui fait quoi » du cahier (§2.2) et les contrôles serveur (Acces.exiger) :
+// le back reste l'autorité (RG-DRT-A01), ce fichier évite seulement d'afficher ce qui serait refusé.
+//
+// Valeur d'un droit :
+//   TOUS        → tout utilisateur connecté
+//   HORS_APPRO  → tout utilisateur sauf les comptes purement Approvisionnement (cloisonnement RH, RG-DRT-A05)
+//   [rôles…]    → au moins un de ces rôles
+
+export const ROLES_APPRO = ['Acheteur', 'ResponsableAppro', 'Magasinier', 'ControleurQualite']
+export const TOUS = 'TOUS'
+export const HORS_APPRO = 'HORS_APPRO'
+
+const ACTEURS_APPRO_ET_PILOTAGE = ['Acheteur', 'ResponsableAppro', 'Magasinier', 'ControleurQualite', 'Finance', 'DG', 'ADMIN']
+
+export const DROITS = {
+  // ---------------------------------------------------------------- SIRH soumis au cloisonnement RH
+  'besoins.consulter': HORS_APPRO,     // fiches avec fourchettes salariales et coût annuel
+  'postes.consulter': HORS_APPRO,      // fiches de poste avec grille salariale
+
+  // ---------------------------------------------------------------- A1 — Demandes d'achat
+  'appro.demandes.consulter': TOUS,    // tout salarié est demandeur ; le service filtre ce que chacun voit
+  'appro.demandes.creer': TOUS,
+  'appro.demandes.matierePremiere': ['Acheteur', 'ResponsableAppro'],
+  'appro.demandes.aTraiter': ['Acheteur', 'ResponsableAppro', 'Magasinier', 'Finance', 'DG', 'ADMIN'],
+
+  // ---------------------------------------------------------------- A2 — Consultations
+  'appro.consultations.consulter': ['Acheteur', 'ResponsableAppro', 'Finance', 'DG', 'ADMIN'],
+  'appro.consultations.gerer': ['Acheteur', 'ResponsableAppro'],
+
+  // ---------------------------------------------------------------- A3 — Bons de commande
+  'appro.commandes.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+
+  // ---------------------------------------------------------------- A5 — Stocks
+  'appro.stocks.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.stocks.repriseInitiale': ['ADMIN', 'ResponsableAppro'],
+
+  // ---------------------------------------------------------------- A0 — Référentiels
+  'appro.articles.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.articles.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Acheteur'],
+  'appro.fournisseurs.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.fournisseurs.gerer': ['ADMIN', 'DG', 'Finance', 'ResponsableAppro', 'Acheteur'],
+  'appro.entrepots.consulter': ['ADMIN', 'DG', 'ResponsableAppro', 'Acheteur', 'Magasinier', 'ControleurQualite'],
+  'appro.entrepots.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Magasinier'],
+  'appro.entites.gerer': ['ADMIN', 'DG', 'ResponsableAppro'],
+}
+
+/** Vrai si tous les rôles de l'utilisateur sont des rôles Approvisionnement (RG-DRT-A05). */
+export function estApproSeulement(roles = []) {
+  return roles.length > 0 && roles.every((r) => ROLES_APPRO.includes(r))
+}
+
+/** L'utilisateur ayant ces rôles a-t-il le droit demandé ? Un droit inconnu est refusé. */
+export function autorise(droit, roles = []) {
+  const regle = DROITS[droit]
+  if (regle === undefined) {
+    if (import.meta.env?.DEV) console.warn(`Droit inconnu : ${droit}`)
+    return false
+  }
+  if (regle === TOUS) return true
+  if (regle === HORS_APPRO) return !estApproSeulement(roles)
+  return regle.some((r) => roles.includes(r))
+}

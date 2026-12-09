@@ -9,7 +9,7 @@ import Cloche from '@/components/ui/Cloche.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { currentUser: user, a, logout } = useAuth()
+const { currentUser: user, a, peut, logout } = useAuth()
 
 const menuOuvert = ref(false)        // tiroir sur mobile
 const menuUtilisateur = ref(false)
@@ -47,9 +47,9 @@ const groupes = computed(() => [
   {
     titre: 'Besoins et postes',
     liens: [
-      { to: '/besoins', icone: 'inbox', libelle: 'Besoins', compte: compteurs.value.validationsAFaire },
+      peut('besoins.consulter') && { to: '/besoins', icone: 'inbox', libelle: 'Besoins', compte: compteurs.value.validationsAFaire },
       a('Manager', 'RH', 'DG') && { to: '/besoins/nouveau', icone: 'plus', libelle: 'Exprimer un besoin' },
-      { to: '/postes', icone: 'briefcase', libelle: 'Postes', compte: compteurs.value.postesAValider },
+      peut('postes.consulter') && { to: '/postes', icone: 'briefcase', libelle: 'Postes', compte: compteurs.value.postesAValider },
       { to: '/organigramme', icone: 'tree', libelle: 'Organigramme' },
       { to: '/delegations', icone: 'swap', libelle: 'Délégations' },
     ],
@@ -69,6 +69,18 @@ const groupes = computed(() => [
       { to: '/personnel', icone: 'user', libelle: 'Employés' },
       a('RH') && { to: '/contrats/echeances', icone: 'file', libelle: 'Contrats à échéance' },
       { to: '/onboarding', icone: 'check', libelle: 'Onboarding' },
+    ],
+  },
+  {
+    titre: 'Approvisionnement',
+    liens: [
+      peut('appro.demandes.consulter') && { to: '/appro/demandes', icone: 'cart', libelle: "Demandes d'achat" },
+      peut('appro.consultations.consulter') && { to: '/appro/consultations', icone: 'scale', libelle: 'Consultations' },
+      peut('appro.commandes.consulter') && { to: '/appro/commandes', icone: 'truck', libelle: 'Bons de commande' },
+      peut('appro.stocks.consulter') && { to: '/appro/stocks', icone: 'box', libelle: 'État des stocks' },
+      peut('appro.articles.consulter') && { to: '/appro/articles', icone: 'tag', libelle: 'Articles & Unités' },
+      peut('appro.fournisseurs.consulter') && { to: '/appro/fournisseurs', icone: 'building', libelle: 'Fournisseurs' },
+      peut('appro.entrepots.consulter') && { to: '/appro/entrepots', icone: 'warehouse', libelle: 'Dépôts & Emplacements' },
     ],
   },
   a('RH', 'DG', 'Finance', 'ADMIN') && {
@@ -115,8 +127,8 @@ async function deconnecter() {
   <div class="shell" :class="{ 'menu-ouvert': menuOuvert, replie }">
     <aside class="shell-side" aria-label="Menu principal">
       <RouterLink to="/" class="side-brand">
-        <span class="side-brand-mark">RH</span>
-        <span><b>SIRH</b><small>Gestion des ressources humaines</small></span>
+        <span class="side-brand-mark">ERP</span>
+        <span><b>ERP Modulaire</b><small>SIRH & Approvisionnement</small></span>
       </RouterLink>
 
       <nav>

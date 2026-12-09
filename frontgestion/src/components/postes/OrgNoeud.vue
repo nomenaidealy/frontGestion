@@ -1,5 +1,7 @@
 <script setup>
 import { computed, inject } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useAuth } from '@/composables/useAuth'
 import { TYPES_UNITE } from '@/utils/format'
 
 // Un nœud de l'organigramme dessiné (unité ou poste) et ses enfants, récursivement.
@@ -16,6 +18,9 @@ function basculer() {
   if (replies.has(props.noeud.id)) replies.delete(props.noeud.id)
   else replies.add(props.noeud.id)
 }
+// Comptes purement Approvisionnement : carte non cliquable (pas d'accès aux fiches de poste, RG-DRT-A05)
+const { peut } = useAuth()
+const cliquable = computed(() => peut('postes.consulter'))
 const lien = computed(() => (props.mode === 'unite'
   ? { path: '/postes', query: { idUnite: props.noeud.id, etat: 'ACTIF' } }
   : `/postes/${props.noeud.id}`))
@@ -23,7 +28,7 @@ const lien = computed(() => (props.mode === 'unite'
 
 <template>
   <li>
-    <RouterLink :to="lien" class="oc-carte" :class="mode === 'unite' ? `u ${noeud.type}` : ['p', noeud.statutOccupation === 'LIBRE' ? 'vacant' : '']">
+    <component :is="cliquable ? RouterLink : 'div'" :to="cliquable ? lien : undefined" class="oc-carte" :class="mode === 'unite' ? `u ${noeud.type}` : ['p', noeud.statutOccupation === 'LIBRE' ? 'vacant' : '']">
       <template v-if="mode === 'unite'">
         <span class="oc-type">{{ TYPES_UNITE[noeud.type] || noeud.type }}</span>
         <b class="oc-titre">{{ noeud.libelle }}</b>
@@ -42,7 +47,7 @@ const lien = computed(() => (props.mode === 'unite'
           <span class="oc-ligne muted">{{ noeud.unite }}</span>
         </span>
       </template>
-    </RouterLink>
+    </component>
     <button v-if="enfants.length" type="button" class="oc-pli" :aria-expanded="ouvert"
             :aria-label="ouvert ? 'Replier' : `Déplier (${enfants.length})`" @click="basculer">
       {{ ouvert ? '−' : `+${enfants.length}` }}

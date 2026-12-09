@@ -1,9 +1,10 @@
 // Routes du SIRH.
 // meta.public : accessible sans connexion ; meta.layout : 'auth' ou 'public' (sinon : application avec menu) ;
-// meta.roles : rôles autorisés (sinon : tout utilisateur connecté).
+// meta.roles : rôles autorisés ; meta.droit : droit nommé de utils/droits.js (sinon : tout utilisateur connecté).
 // ⚠ Pas de chemin commençant par /api, /auth ou /uploads : ils partent vers le back (vite.config.js).
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
+import { approRoutes } from './appro'
 
 const vues = import.meta.glob('../views/**/*.vue')
 const v = (chemin) => {
@@ -31,12 +32,12 @@ const routes = [
   { path: '/delegations', name: 'delegations', component: v('Delegations') },
 
   // ------------------------------------------------ besoins et postes
-  { path: '/besoins', name: 'besoins', component: v('besoins/BesoinsListe') },
+  { path: '/besoins', name: 'besoins', component: v('besoins/BesoinsListe'), meta: { droit: 'besoins.consulter' } },
   { path: '/besoins/nouveau', name: 'besoin-nouveau', component: v('besoins/BesoinNouveau'), meta: { roles: ['Manager', 'RH', 'DG'] } },
-  { path: '/besoins/:id(\\d+)', name: 'besoin-fiche', component: v('besoins/BesoinFiche'), props: true },
-  { path: '/postes', name: 'postes', component: v('postes/PostesListe') },
+  { path: '/besoins/:id(\\d+)', name: 'besoin-fiche', component: v('besoins/BesoinFiche'), props: true, meta: { droit: 'besoins.consulter' } },
+  { path: '/postes', name: 'postes', component: v('postes/PostesListe'), meta: { droit: 'postes.consulter' } },
   { path: '/postes/demande', name: 'poste-demande', component: v('postes/PosteDemande'), meta: { etroit: true, roles: ['Manager', 'RH', 'DG'] } },
-  { path: '/postes/:id(\\d+)', name: 'poste-fiche', component: v('postes/PosteFiche'), props: true },
+  { path: '/postes/:id(\\d+)', name: 'poste-fiche', component: v('postes/PosteFiche'), props: true, meta: { droit: 'postes.consulter' } },
   { path: '/organigramme', name: 'organigramme', component: v('postes/Organigramme') },
 
   // ------------------------------------------------ recrutement (RH)
@@ -83,6 +84,9 @@ const routes = [
   { path: '/onboarding/mes-taches', redirect: '/mes-taches' },
   { path: '/contrats/employe/:idEmploye(\\d+)', redirect: (to) => `/personnel/${to.params.idEmploye}` },
 
+  // ------------------------------------------------ module Approvisionnement & Stocks
+  ...approRoutes(v),
+
   { path: '/:pathMatch(.*)*', name: 'introuvable', component: v('Introuvable') },
 ]
 
@@ -93,14 +97,27 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  const { isAuthenticated, initialized, loadSession, a } = useAuth()
+  const { isAuthenticated, initialized, loadSession, a, peut } = useAuth()
   if (!initialized.value) await loadSession()
 
   if (!to.meta.public && !isAuthenticated.value) {
     return { name: 'login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} }
   }
   if ((to.name === 'login' || to.name === 'inscription') && isAuthenticated.value) return { path: '/' }
-  if (to.meta.roles && !a(...to.meta.roles)) return { name: 'home', query: { refus: to.fullPath } }
+  if ((to.meta.roles && !a(...to.meta.roles)) || (to.meta.droit && !peut(to.meta.droit))) {
+    return { name: 'home', query: { refus: to.fullPath } }
+  }
 })
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('sirh:non-connecte', () => {
+    const { currentUser, initialized } = useAuth()
+    currentUser.value = null
+    initialized.value = false
+    if (router.currentRoute.value.name !== 'login') {
+      router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+    }
+  })
+}
 
 export default router

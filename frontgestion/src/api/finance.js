@@ -5,7 +5,13 @@ export const financeApi = {
   grille: (id) => http.get(`/api/finance/grilles/${id}`),
   grilleEnVigueur: () => http.get('/api/finance/grilles/en-vigueur'),
   creerGrille: (g) => http.post('/api/finance/grilles', g),
-  budgets: (exercice) => http.get(`/api/finance/budgets${exercice ? `?exercice=${exercice}` : ''}`),
+  budgets: (exercice, nature) => {
+    const p = new URLSearchParams()
+    if (exercice) p.set('exercice', exercice)
+    if (nature) p.set('nature', nature)
+    const qs = p.toString()
+    return http.get(`/api/finance/budgets${qs ? `?${qs}` : ''}`)
+  },
   creerBudget: (b) => http.post('/api/finance/budgets', b),
   modifierBudget: (id, b) => http.put(`/api/finance/budgets/${id}`, b),
   validerGrille: (id) => http.post(`/api/finance/grilles/${id}/valider`, {}),
