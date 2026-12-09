@@ -16,5 +16,8 @@ export const demandesApi = {
   refuser: (id, motif) => http.post(`${D}/${id}/refuser`, { motif }),
   annuler: (id, motif) => http.post(`${D}/${id}/annuler`, { motif }),
   annulerLigne: (id, idLigne, motif) => http.post(`${D}/${id}/lignes/${idLigne}/annuler`, { motif }),
+  emplacementsStock: (id, idLigne) => http.get(`${D}/${id}/lignes/${idLigne}/emplacements-stock`),
+  servirStock: (id, idLigne, corps) => http.post(`${D}/${id}/lignes/${idLigne}/servir-stock`, corps),
+  confirmerReception: (id) => http.post(`${D}/${id}/confirmer-reception`),
   stockDisponible: (idArticle, idDepot) => http.get(`/api/appro/stocks/disponible${qs({ idArticle, idDepot })}`),
 }

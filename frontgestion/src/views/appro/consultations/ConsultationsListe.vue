@@ -53,7 +53,7 @@ watch(q, () => { clearTimeout(minuteur); minuteur = setTimeout(() => { page.valu
 onMounted(charger)
 
 async function ouvrirCreation() {
-  creation.value = reactive({ objet: '', mode: 'GLOBAL', profil: 'EQUILIBRE', ids: [] })
+  creation.value = reactive({ objet: '', mode: 'GLOBAL', profil: 'EQUILIBRE', ids: [], exigerArbitrageDg: false })
   erreurCreation.value = ''
   eligibles.value = null
   try { eligibles.value = await consultationsApi.lignesEligibles() } catch (e) { erreurCreation.value = e.message; eligibles.value = [] }
@@ -62,7 +62,13 @@ async function ouvrirCreation() {
 async function creer() {
   erreurCreation.value = ''
   try {
-    const c = await consultationsApi.creer({ objet: creation.value.objet, mode: creation.value.mode, profil: creation.value.profil, idDaLignes: creation.value.ids })
+    const c = await consultationsApi.creer({
+      objet: creation.value.objet,
+      mode: creation.value.mode,
+      profil: creation.value.profil,
+      idDaLignes: creation.value.ids,
+      exigerArbitrageDg: creation.value.exigerArbitrageDg,
+    })
     toast.ok(`Consultation ${c.reference} ouverte`)
     router.push(`/appro/consultations/${c.id}`)
   } catch (e) { erreurCreation.value = e.message }
@@ -88,7 +94,11 @@ async function creer() {
         <thead><tr><th>Référence</th><th>Imputation</th><th>Mode</th><th class="num">Lignes</th><th class="num">Pro-formas</th><th>Acheteur</th><th>Ouverte le</th><th>État</th></tr></thead>
         <tbody>
           <tr v-for="c in res.content" :key="c.id" class="cliquable" @click="router.push(`/appro/consultations/${c.id}`)">
-            <td><RouterLink :to="`/appro/consultations/${c.id}`" class="cell-main text-decoration-none nowrap" @click.stop>{{ c.reference }}</RouterLink><span class="cell-sub">{{ c.objet }}</span></td>
+            <td>
+              <RouterLink :to="`/appro/consultations/${c.id}`" class="cell-main text-decoration-none nowrap" @click.stop>{{ c.reference }}</RouterLink>
+              <span v-if="c.exigerArbitrageDg" class="status wait ms-1" title="Objet sensible : arbitrage DG obligatoire">DG</span>
+              <span class="cell-sub">{{ c.objet }}</span>
+            </td>
             <td>{{ c.uniteImputation }}<span class="cell-sub">exercice {{ c.exercice }}</span></td>
             <td>{{ c.mode === 'GLOBAL' ? 'Global' : 'Allotissement' }}</td>
             <td class="num">{{ c.nbLignes }}</td>
@@ -118,6 +128,10 @@ async function creer() {
         <select id="prof" v-model="creation.profil" class="form-select">
           <option v-for="(p, k) in PROFILS" :key="k" :value="k">{{ p.libelle }} ({{ p.poids.join(' / ') }})</option>
         </select>
+      </div>
+      <div class="full form-check mt-1">
+        <input id="cdg" v-model="creation.exigerArbitrageDg" type="checkbox" class="form-check-input">
+        <label class="form-check-label" for="cdg">Objet sensible ou stratégique : exiger l'arbitrage du DG même sous le seuil financier (RG-CON-10)</label>
       </div>
     </div>
     <div class="form-section">

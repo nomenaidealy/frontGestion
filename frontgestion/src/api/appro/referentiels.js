@@ -25,7 +25,12 @@ export const fournisseursApi = {
   modifier: (id, t) => http.put(`${R}/fournisseurs/${id}`, t),
   changerStatut: (id, statut) => http.put(`${R}/fournisseurs/${id}/statut`, { statut }),
   ribs: (id) => http.get(`${R}/fournisseurs/${id}/ribs`),
-  tarifs: (id) => http.get(`${R}/fournisseurs/${id}/tarifs`),
+  creerRib: (id, r) => http.post(`${R}/fournisseurs/${id}/ribs`, r),
+  modifierRib: (id, idRib, r) => http.put(`${R}/fournisseurs/${id}/ribs/${idRib}`, r),
+  tarifs: (id, idArticle) => http.get(`${R}/fournisseurs/${id}/tarifs${qs({ idArticle })}`),
+  creerTarif: (id, t) => http.post(`${R}/fournisseurs/${id}/tarifs`, t),
+  modifierTarif: (id, idTarif, t) => http.put(`${R}/fournisseurs/${id}/tarifs/${idTarif}`, t),
+  supprimerTarif: (id, idTarif) => http.del(`${R}/fournisseurs/${id}/tarifs/${idTarif}`),
 }
 
 export const entrepotsApi = {

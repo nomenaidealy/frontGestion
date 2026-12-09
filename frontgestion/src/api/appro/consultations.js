@@ -19,6 +19,7 @@ export const consultationsApi = {
   },
   supprimerProforma: (id, idProforma) => http.del(`${C}/${id}/proformas/${idProforma}`),
   comparer: (id, poids) => http.post(`${C}/${id}/comparer`, poids),
+  definirArbitrageDg: (id, exiger, motif = null) => http.put(`${C}/${id}/arbitrage-dg`, { exiger, motif }),
 }
 
 /** Profils de pondération (RG-CON-04) : prix, délai, paiement, qualité. */

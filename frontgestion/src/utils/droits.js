@@ -23,6 +23,7 @@ export const DROITS = {
   'appro.demandes.creer': TOUS,
   'appro.demandes.matierePremiere': ['Acheteur', 'ResponsableAppro'],
   'appro.demandes.aTraiter': ['Acheteur', 'ResponsableAppro', 'Magasinier', 'Finance', 'DG', 'ADMIN'],
+  'appro.demandes.servirStock': ['Acheteur', 'ResponsableAppro', 'Magasinier'],
 
   // ---------------------------------------------------------------- A2 — Consultations
   'appro.consultations.consulter': ['Acheteur', 'ResponsableAppro', 'Finance', 'DG', 'ADMIN'],
@@ -40,9 +41,13 @@ export const DROITS = {
   'appro.articles.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Acheteur'],
   'appro.fournisseurs.consulter': ACTEURS_APPRO_ET_PILOTAGE,
   'appro.fournisseurs.gerer': ['ADMIN', 'DG', 'Finance', 'ResponsableAppro', 'Acheteur'],
-  'appro.entrepots.consulter': ['ADMIN', 'DG', 'ResponsableAppro', 'Acheteur', 'Magasinier', 'ControleurQualite'],
+  'appro.fournisseurs.ribs.consulter': ['ADMIN', 'DG', 'Finance', 'ResponsableAppro', 'Acheteur'],
+  'appro.fournisseurs.ribs.gerer': ['Finance'],
+  'appro.entrepots.consulter': ACTEURS_APPRO_ET_PILOTAGE,
   'appro.entrepots.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Magasinier'],
   'appro.entites.gerer': ['ADMIN', 'DG', 'ResponsableAppro'],
+  'appro.politique.consulter': ['ADMIN', 'DG', 'Finance', 'ResponsableAppro', 'Acheteur'],
+  'appro.politique.gerer': ['ADMIN', 'DG', 'Finance'],
 }
 
 /** Vrai si tous les rôles de l'utilisateur sont des rôles Approvisionnement (RG-DRT-A05). */

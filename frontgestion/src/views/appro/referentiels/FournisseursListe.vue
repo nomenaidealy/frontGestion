@@ -3,6 +3,7 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { fournisseursApi } from '@/api/appro/referentiels'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
+import { dateFr, aujourdhui } from '@/utils/format'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import Statut from '@/components/ui/Statut.vue'
 import Vide from '@/components/ui/Vide.vue'
@@ -13,6 +14,8 @@ import Icon from '@/components/ui/Icon.vue'
 const { peut } = useAuth()
 const toast = useToast()
 const peutEcrire = peut('appro.fournisseurs.gerer')
+const peutVoirRibs = peut('appro.fournisseurs.ribs.consulter')
+const peutGererRibs = peut('appro.fournisseurs.ribs.gerer')
 const TYPES = { FOURNISSEUR: 'Fournisseur', CLIENT: 'Client', MIXTE: 'Fournisseur et client' }
 
 const filtres = reactive({ q: '', type: '', statut: '' })
@@ -20,6 +23,11 @@ const tiers = ref(null)
 const erreur = ref('')
 const edition = ref(null)
 const erreurEdition = ref('')
+
+// Modale RIB Finance (RG-REF-A05)
+const modaleRib = ref(null) // { tiers, ribs: null | [], envoi: false }
+const formRib = ref(null)   // { id?, banque, agence, titulaire, iban, dateDebut, dateFin, actif }
+const erreurRib = ref('')
 
 async function charger() {
   tiers.value = null
@@ -61,6 +69,56 @@ async function basculer(t) {
     charger()
   } catch (e) { toast.erreur(e) }
 }
+
+function nouveauFormRib(t) {
+  return { id: null, banque: '', agence: '', titulaire: t.raisonSociale || '', iban: '', dateDebut: aujourdhui(), dateFin: '', actif: true }
+}
+
+async function ouvrirRibs(t) {
+  edition.value = null
+  erreurRib.value = ''
+  modaleRib.value = { tiers: t, ribs: null, envoi: false }
+  formRib.value = peutGererRibs ? nouveauFormRib(t) : null
+  try {
+    modaleRib.value.ribs = await fournisseursApi.ribs(t.id)
+  } catch (e) {
+    erreurRib.value = e.message
+    modaleRib.value.ribs = []
+  }
+}
+
+function editerRib(r) {
+  erreurRib.value = ''
+  formRib.value = {
+    id: r.id, banque: r.banque, agence: r.agence || '', titulaire: r.titulaire, iban: r.iban,
+    dateDebut: r.dateDebut || aujourdhui(), dateFin: r.dateFin || '', actif: r.actif,
+  }
+}
+
+async function enregistrerRib() {
+  if (!modaleRib.value || !formRib.value) return
+  erreurRib.value = ''
+  modaleRib.value.envoi = true
+  const t = modaleRib.value.tiers
+  const { id, ...champs } = formRib.value
+  const corps = {
+    ...champs,
+    agence: champs.agence || null,
+    dateDebut: champs.dateDebut || null,
+    dateFin: champs.dateFin || null,
+  }
+  try {
+    if (id) await fournisseursApi.modifierRib(t.id, id, corps)
+    else await fournisseursApi.creerRib(t.id, corps)
+    toast.ok(id ? 'RIB mis à jour' : 'RIB enregistré')
+    modaleRib.value.ribs = await fournisseursApi.ribs(t.id)
+    formRib.value = nouveauFormRib(t)
+  } catch (e) {
+    erreurRib.value = e.message
+  } finally {
+    if (modaleRib.value) modaleRib.value.envoi = false
+  }
+}
 </script>
 
 <template>
@@ -94,7 +152,8 @@ async function basculer(t) {
             <td class="num">{{ t.delaiPaiement }} j</td>
             <td class="num">{{ t.noteQualite }} / 20</td>
             <td><Statut type="tiers" :valeur="t.statut" /></td>
-            <td class="right">
+            <td class="right nowrap">
+              <button v-if="peutVoirRibs" type="button" class="btn btn-sm btn-light me-1" @click.stop="ouvrirRibs(t)">RIB</button>
               <button v-if="peutEcrire" type="button" class="btn btn-sm btn-light" @click.stop="basculer(t)">{{ t.statut === 'ACTIF' ? 'Désactiver' : 'Réactiver' }}</button>
             </td>
           </tr>
@@ -120,10 +179,62 @@ async function basculer(t) {
       <div><label class="form-label" for="dp">Délai de paiement (jours)</label><input id="dp" v-model.number="edition.delaiPaiement" type="number" min="0" class="form-control"></div>
       <div><label class="form-label" for="nq">Note qualité (/20)</label><input id="nq" v-model.number="edition.noteQualite" type="number" min="0" max="20" step="0.5" class="form-control"></div>
     </div>
-    <p class="small muted mt-2 mb-0">Les coordonnées bancaires sont saisies par la Finance uniquement.</p>
+    <div class="d-flex justify-content-between align-items-center mt-2">
+      <p class="small muted mb-0">Les coordonnées bancaires (RIB) sont saisies et modifiées par la Finance uniquement (RG-REF-A05).</p>
+      <button v-if="edition.id && peutVoirRibs" type="button" class="btn btn-sm btn-light" @click="ouvrirRibs(edition)">Coordonnées bancaires (RIB)</button>
+    </div>
     <template #pied>
       <button type="button" class="btn btn-light" @click="edition = null">Fermer</button>
       <button type="button" class="btn btn-primary" @click="enregistrer">Enregistrer</button>
+    </template>
+  </Modal>
+
+  <Modal v-if="modaleRib" :titre="`Coordonnées bancaires — ${modaleRib.tiers.raisonSociale}`" large @fermer="modaleRib = null">
+    <div v-if="erreurRib" class="alert alert-danger">{{ erreurRib }}</div>
+    <Chargement v-if="modaleRib.ribs === null" />
+    <template v-else>
+      <Vide v-if="!modaleRib.ribs.length" titre="Aucun RIB enregistré" texte="Ce fournisseur n'a pas encore de coordonnées bancaires." />
+      <div v-else class="table-responsive">
+        <table class="table table-sm">
+          <thead><tr><th>Banque</th><th>Titulaire</th><th>IBAN / RIB</th><th>Validité</th><th>Statut</th><th v-if="peutGererRibs"></th></tr></thead>
+          <tbody>
+            <tr v-for="r in modaleRib.ribs" :key="r.id">
+              <td><span class="cell-main">{{ r.banque }}</span><span v-if="r.agence" class="cell-sub">{{ r.agence }}</span></td>
+              <td>{{ r.titulaire }}</td>
+              <td class="nowrap"><code>{{ r.iban }}</code></td>
+              <td class="nowrap small">{{ dateFr(r.dateDebut) }} → {{ r.dateFin ? dateFr(r.dateFin) : 'En cours' }}</td>
+              <td><span class="status" :class="r.actif ? 'ok' : ''">{{ r.actif ? 'Actif' : 'Clôturé' }}</span></td>
+              <td v-if="peutGererRibs" class="right">
+                <button type="button" class="btn btn-sm btn-light" @click="editerRib(r)">Modifier</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-if="peutGererRibs && formRib" class="form-section">
+        <h3>{{ formRib.id ? 'Modifier le RIB' : 'Nouveau RIB' }}</h3>
+        <p class="small muted">Enregistrer un nouveau RIB actif clôture automatiquement le RIB actif précédent à cette date de début (RG-REF-A05).</p>
+        <div class="form-grid">
+          <div><label class="form-label" for="rb-bq">Banque</label><input id="rb-bq" v-model="formRib.banque" class="form-control" maxlength="150"></div>
+          <div><label class="form-label" for="rb-ag">Agence (facultatif)</label><input id="rb-ag" v-model="formRib.agence" class="form-control" maxlength="150"></div>
+          <div><label class="form-label" for="rb-tit">Titulaire</label><input id="rb-tit" v-model="formRib.titulaire" class="form-control" maxlength="200"></div>
+          <div><label class="form-label" for="rb-iban">IBAN / Numéro de compte</label><input id="rb-iban" v-model="formRib.iban" class="form-control" maxlength="50"></div>
+          <div><label class="form-label" for="rb-dd">Date de début</label><input id="rb-dd" v-model="formRib.dateDebut" type="date" class="form-control"></div>
+          <div><label class="form-label" for="rb-df">Date de fin (facultatif)</label><input id="rb-df" v-model="formRib.dateFin" type="date" class="form-control"></div>
+          <div class="form-check"><input id="rb-act" v-model="formRib.actif" type="checkbox" class="form-check-input"><label class="form-check-label" for="rb-act">RIB actif</label></div>
+        </div>
+        <div class="d-flex justify-content-end gap-1 mt-2">
+          <button v-if="formRib.id" type="button" class="btn btn-sm btn-light" @click="formRib = nouveauFormRib(modaleRib.tiers)">Nouveau RIB</button>
+          <button type="button" class="btn btn-sm btn-primary" :disabled="modaleRib.envoi || !formRib.banque || !formRib.titulaire || !formRib.iban" @click="enregistrerRib">
+            {{ formRib.id ? 'Enregistrer la modification' : 'Ajouter ce RIB' }}
+          </button>
+        </div>
+      </div>
+      <p v-else class="small muted mt-2 mb-0">Consultation seule : seul le rôle Finance peut ajouter ou modifier les coordonnées bancaires (RG-REF-A05).</p>
+    </template>
+    <template #pied>
+      <button type="button" class="btn btn-light" @click="modaleRib = null">Fermer</button>
     </template>
   </Modal>
 </template>

@@ -8,6 +8,7 @@ export function approRoutes(v) {
     { path: '/appro/articles', name: 'appro-articles', component: v('appro/referentiels/ArticlesListe'), meta: { droit: 'appro.articles.consulter' } },
     { path: '/appro/fournisseurs', name: 'appro-fournisseurs', component: v('appro/referentiels/FournisseursListe'), meta: { droit: 'appro.fournisseurs.consulter' } },
     { path: '/appro/entrepots', name: 'appro-entrepots', component: v('appro/referentiels/EntrepotsListe'), meta: { droit: 'appro.entrepots.consulter' } },
+    { path: '/appro/politique', name: 'appro-politique', component: v('appro/referentiels/PolitiqueAppro'), meta: { droit: 'appro.politique.consulter' } },
 
     // === P2 : Demandes d'achat & Immobilisations ===
     { path: '/appro/demandes', name: 'appro-demandes', component: v('appro/demandes/DemandesListe'), meta: { droit: 'appro.demandes.consulter' } },

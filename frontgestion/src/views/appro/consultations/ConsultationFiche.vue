@@ -14,9 +14,13 @@ import Modal from '@/components/ui/Modal.vue'
 import Icon from '@/components/ui/Icon.vue'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
-const { peut } = useAuth()
+const { a, peut } = useAuth()
 const toast = useToast()
 const peutEcrire = peut('appro.consultations.gerer')
+const peutEscaladerDg = a('Acheteur', 'ResponsableAppro', 'Finance', 'DG')
+// Lever l'escalade : DG seul, avec motif, avant la mise en attente DG (RG-CON-10)
+const estDg = a('DG')
+const levee = ref(null) // { motif, erreur, envoi }
 
 const c = ref(null)
 const erreur = ref('')
@@ -54,8 +58,11 @@ function choisirProfil() {
 const lignesClassement = computed(() => {
   if (classement.value) return classement.value.classement
   const notees = (c.value?.proformas || []).filter((p) => p.scoreGlobal !== null)
-  return notees.sort((x, y) => Number(y.scoreGlobal) - Number(x.scoreGlobal))
-    .map((p, i) => ({ idProforma: p.id, fournisseur: p.fournisseur, coutGlobalHt: Number(p.montantTotalHt) + Number(p.fraisAnnexes || 0), delaiLivraison: p.delaiLivraison,
+  return [...notees].sort((x, y) => Number(y.scoreGlobal) - Number(x.scoreGlobal)
+    || Number(x.montantTotalHt) - Number(y.montantTotalHt)
+    || Number(x.delaiLivraison) - Number(y.delaiLivraison)
+    || Number(y.noteQualite) - Number(x.noteQualite))
+    .map((p, i) => ({ idProforma: p.id, fournisseur: p.fournisseur, coutGlobalHt: Number(p.montantTotalHt), delaiLivraison: p.delaiLivraison,
       delaiPaiement: p.delaiPaiement, noteQualite: p.noteQualite, scoreGlobal: p.scoreGlobal, rang: i + 1, recommandee: i === 0, avantagesInconvenients: p.avantagesInconvenients }))
 })
 
@@ -116,6 +123,26 @@ async function supprimerProforma(p) {
     charger()
   } catch (e) { toast.erreur(e) }
 }
+
+async function exigerArbitrageDg() {
+  try {
+    c.value = await consultationsApi.definirArbitrageDg(c.value.id, true)
+    toast.ok('Arbitrage DG exigé pour cette consultation')
+  } catch (e) { toast.erreur(e) }
+}
+
+async function leverArbitrageDg() {
+  if (!levee.value.motif.trim()) { levee.value.erreur = 'Le motif est obligatoire.'; return }
+  levee.value.envoi = true
+  try {
+    c.value = await consultationsApi.definirArbitrageDg(c.value.id, false, levee.value.motif.trim())
+    toast.ok('Arbitrage DG revenu au seuil standard')
+    levee.value = null
+  } catch (e) {
+    levee.value.erreur = e.message
+    levee.value.envoi = false
+  }
+}
 </script>
 
 <template>
@@ -129,8 +156,21 @@ async function supprimerProforma(p) {
           {{ c.objet }} — {{ c.uniteImputation }}, exercice {{ c.exercice }} · {{ c.mode === 'GLOBAL' ? 'Global' : 'Allotissement' }} · ouverte par {{ c.acheteur }} le {{ dateFr(c.dateCreation) }}
         </p>
       </template>
+      <button v-if="!c.exigerArbitrageDg && peutEscaladerDg && ['OUVERTE', 'COMPAREE', 'EN_ATTENTE_FINANCE'].includes(c.etat)" type="button" class="btn btn-light" @click="exigerArbitrageDg">
+        Exiger arbitrage DG
+      </button>
+      <button v-if="c.exigerArbitrageDg && estDg && ['OUVERTE', 'COMPAREE', 'EN_ATTENTE_FINANCE'].includes(c.etat)" type="button" class="btn btn-light" @click="levee = { motif: '', erreur: '', envoi: false }">
+        Lever l'arbitrage DG
+      </button>
       <button v-if="modifiable" type="button" class="btn btn-primary" @click="ouvrirSaisie"><Icon name="plus" /> Saisir une pro-forma</button>
     </PageHeader>
+
+    <div v-if="c.exigerArbitrageDg" class="alert alert-info">
+      <b>Arbitrage DG obligatoire (objet de l'achat) :</b> cette consultation devra être arbitrée par la Direction générale quel que soit son montant (RG-CON-10).
+    </div>
+    <div v-else-if="c.seuilArbitrageDgAr" class="alert alert-light small py-2">
+      Arbitrage délégué au Responsable Appro jusqu'à <b>{{ ariary(c.seuilArbitrageDgAr) }} HT</b> (hors avis défavorable, dérogation lourde ou conflit d'intérêt) ; au-delà, arbitrage DG obligatoire.
+    </div>
 
     <div v-if="c.proformas.length < c.minProformasRequis" class="alert alert-warning">
       {{ c.proformas.length }} pro-forma(s) sur les {{ c.minProformasRequis }} requises pour ce montant : une dérogation motivée sera nécessaire si vous ne pouvez pas en obtenir plus.
@@ -155,7 +195,7 @@ async function supprimerProforma(p) {
       <Vide v-if="!c.proformas.length" titre="Aucune pro-forma" texte="Saisissez les devis reçus des fournisseurs consultés." />
       <div v-else class="table-responsive">
         <table class="table">
-          <thead><tr><th>Fournisseur</th><th>Devis</th><th class="num">Total HT</th><th class="num">Frais</th><th class="num">Livraison</th><th class="num">Paiement</th><th class="num">Qualité</th><th></th></tr></thead>
+          <thead><tr><th>Fournisseur</th><th>Devis</th><th class="num">Coût global HT</th><th class="num">dont frais</th><th class="num">Livraison</th><th class="num">Paiement</th><th class="num">Qualité</th><th></th></tr></thead>
           <tbody>
             <tr v-for="p in c.proformas" :key="p.id">
               <td><span class="cell-main">{{ p.fournisseur }}</span><span class="cell-sub">{{ p.fournisseurCode }}</span></td>
@@ -266,6 +306,17 @@ async function supprimerProforma(p) {
       <template #pied>
         <button type="button" class="btn btn-light" @click="saisie = null">Annuler</button>
         <button type="button" class="btn btn-primary" :disabled="!saisie.idTiers" @click="enregistrerProforma">Enregistrer</button>
+      </template>
+    </Modal>
+
+    <Modal v-if="levee" titre="Lever l'arbitrage DG" @fermer="levee = null">
+      <p class="small">La consultation reviendra au seuil standard : le Responsable Appro pourra l'arbitrer s'il est sous {{ ariary(c.seuilArbitrageDgAr) }} HT. Impossible si un article relève d'une catégorie ou famille sensible.</p>
+      <label class="form-label" for="lev-motif">Motif (obligatoire)</label>
+      <textarea id="lev-motif" v-model="levee.motif" rows="3" class="form-control" :class="{ 'is-invalid': levee.erreur }"></textarea>
+      <div class="invalid-feedback">{{ levee.erreur }}</div>
+      <template #pied>
+        <button type="button" class="btn btn-light" @click="levee = null">Annuler</button>
+        <button type="button" class="btn btn-primary" :disabled="levee.envoi" @click="leverArbitrageDg">Lever l'arbitrage DG</button>
       </template>
     </Modal>
   </template>

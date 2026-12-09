@@ -92,7 +92,12 @@ async function supprimerConversion(c) {
 
 async function creerReferentiel() {
   try {
-    const corps = { code: ajout.value.code, libelle: ajout.value.libelle, actif: true }
+    const corps = {
+      code: ajout.value.code,
+      libelle: ajout.value.libelle,
+      actif: true,
+      ...(ajout.value.type === 'famille' ? { arbitrageDgObligatoire: Boolean(ajout.value.arbitrageDgObligatoire) } : {}),
+    }
     if (ajout.value.type === 'famille') await articlesApi.creerFamille(corps)
     else await articlesApi.creerUnite(corps)
     toast.ok(ajout.value.type === 'famille' ? 'Famille créée' : 'Unité créée')
@@ -105,7 +110,7 @@ async function creerReferentiel() {
 <template>
   <PageHeader titre="Articles & unités" sous-titre="Catalogue des articles achetés et stockés, avec leur unité de base et les conversions d'unités d'achat.">
     <template v-if="peutEcrire">
-      <button type="button" class="btn btn-light" @click="ajout = { type: 'famille', code: '', libelle: '' }">Nouvelle famille</button>
+      <button type="button" class="btn btn-light" @click="ajout = { type: 'famille', code: '', libelle: '', arbitrageDgObligatoire: false }">Nouvelle famille</button>
       <button type="button" class="btn btn-light" @click="ajout = { type: 'unite', code: '', libelle: '' }">Nouvelle unité</button>
       <button type="button" class="btn btn-primary" @click="ouvrir()"><Icon name="plus" /> Nouvel article</button>
     </template>
@@ -165,7 +170,7 @@ async function creerReferentiel() {
       </div>
       <div>
         <label class="form-label" for="cat">Catégorie</label>
-        <select id="cat" v-model="edition.categorie" class="form-select">
+        <select id="cat" v-model="edition.categorie" class="form-select" :disabled="edition.utilise">
           <option v-for="(l, k) in CATEGORIES_ARTICLE" :key="k" :value="k">{{ l }}</option>
         </select>
       </div>
@@ -175,16 +180,16 @@ async function creerReferentiel() {
           <option :value="null" disabled>Choisir…</option>
           <option v-for="u in unites.filter((x) => x.actif || x.id === edition.idUniteBase)" :key="u.id" :value="u.id">{{ u.libelle }} ({{ u.code }})</option>
         </select>
-        <div v-if="edition.utilise" class="form-text">Article déjà mouvementé : l'unité de base ne peut plus changer.</div>
+        <div v-if="edition.utilise" class="form-text">Article déjà utilisé : la catégorie, l'unité de base, la valorisation et la traçabilité ne peuvent plus changer.</div>
       </div>
       <div><label class="form-label" for="tva">Taux de TVA (%)</label><input id="tva" v-model.number="edition.tauxTva" type="number" min="0" max="100" step="0.01" class="form-control"></div>
       <div>
         <label class="form-label" for="valo">Valorisation</label>
-        <select id="valo" v-model="edition.valorisation" class="form-select"><option value="CUMP">CUMP</option><option value="FIFO">FIFO</option></select>
+        <select id="valo" v-model="edition.valorisation" class="form-select" :disabled="edition.utilise"><option value="CUMP">CUMP</option><option value="FIFO">FIFO</option></select>
       </div>
       <div>
         <label class="form-label" for="tra">Traçabilité</label>
-        <select id="tra" v-model="edition.tracabilite" class="form-select"><option value="AUCUN">Aucune</option><option value="LOT">Par lot</option><option value="SERIE">Par numéro de série</option></select>
+        <select id="tra" v-model="edition.tracabilite" class="form-select" :disabled="edition.utilise"><option value="AUCUN">Aucune</option><option value="LOT">Par lot</option><option value="SERIE">Par numéro de série</option></select>
       </div>
       <div class="full"><label class="form-label" for="desc">Description</label><textarea id="desc" v-model="edition.description" rows="2" class="form-control"></textarea></div>
       <div class="form-check"><input id="stk" v-model="edition.estStockable" type="checkbox" class="form-check-input" :disabled="edition.categorie === 'SERVICE'"><label class="form-check-label" for="stk">Article stocké</label></div>
@@ -221,6 +226,10 @@ async function creerReferentiel() {
     <div class="form-grid">
       <div><label class="form-label" for="ac">Code</label><input id="ac" v-model="ajout.code" class="form-control" maxlength="20"></div>
       <div><label class="form-label" for="al">Libellé</label><input id="al" v-model="ajout.libelle" class="form-control"></div>
+      <div v-if="ajout.type === 'famille'" class="full form-check mt-1">
+        <input id="adg" v-model="ajout.arbitrageDgObligatoire" type="checkbox" class="form-check-input">
+        <label class="form-check-label" for="adg">Famille sensible : arbitrage du DG obligatoire quel que soit le montant (RG-CON-10)</label>
+      </div>
     </div>
     <template #pied>
       <button type="button" class="btn btn-light" @click="ajout = null">Annuler</button>
