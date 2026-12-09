@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { authApi } from '@/api/auth'
+import { autorise, estApproSeulement } from '@/utils/droits'
 
 // Utilisateur connecté, partagé par toute l'application.
 const currentUser = ref(null)
@@ -10,6 +11,10 @@ export function useAuth() {
   const roles = computed(() => currentUser.value?.roles ?? [])
   /** a('RH', 'DG') : l'utilisateur a au moins un de ces rôles */
   const a = (...r) => r.some((x) => roles.value.includes(x))
+  /** peut('appro.consultations.gerer') : droit nommé défini dans utils/droits.js */
+  const peut = (droit) => autorise(droit, roles.value)
+  /** Compte purement Approvisionnement : pas d'accès aux données RH (RG-DRT-A05) */
+  const approSeulement = computed(() => estApproSeulement(roles.value))
 
   async function login(identifiant, motDePasse) {
     const res = await authApi.login(identifiant, motDePasse)
@@ -32,5 +37,5 @@ export function useAuth() {
     }
   }
 
-  return { currentUser, isAuthenticated, initialized, roles, a, login, logout, loadSession }
+  return { currentUser, isAuthenticated, initialized, roles, a, peut, approSeulement, login, logout, loadSession }
 }

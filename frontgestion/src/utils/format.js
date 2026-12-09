@@ -82,6 +82,41 @@ export const ETATS = {
   grille: { EN_VIGUEUR: ['En vigueur', 'ok'], A_VENIR: ['À venir', 'info'], ECHUE: ['Échue', ''], A_VALIDER: ['À valider (DG)', 'wait'], REFUSEE: ['Refusée', 'ko'] },
   budget: { A_VALIDER: ['À valider (DG)', 'wait'], VALIDE: ['Validé', 'ok'], REFUSE: ['Refusé', 'ko'] },
   employe: { ACTIF: ['En poste', 'ok'], PARTI: ['Parti', ''] },
+  // === Approvisionnement & Stocks ===
+  tiers: { ACTIF: ['Actif', 'ok'], INACTIF: ['Inactif', 'ko'] },
+  da: {
+    BROUILLON: ['Brouillon', ''], EN_VALIDATION_N1: ['Validation N+1', 'wait'], A_TRAITER_ACHAT: ['À traiter (Achat)', 'info'],
+    EN_COURS_ACHAT: ['En cours d’achat', 'brand'], SERVIE_STOCK: ['Servie sur stock', 'ok'], COMMANDEE: ['Commandée', 'ok'],
+    CLOTUREE: ['Clôturée', 'ok'], REFUSEE: ['Refusée', 'ko'], ANNULEE: ['Annulée', ''],
+  },
+  daLigne: {
+    A_TRAITER: ['À traiter', 'info'], SERVIE_STOCK: ['Servie sur stock', 'ok'], A_ACHETER: ['À acheter', 'wait'],
+    EN_CONSULTATION: ['En consultation', 'brand'], COMMANDEE: ['Commandée', 'ok'], ANNULEE: ['Annulée', ''],
+  },
+  consultation: {
+    OUVERTE: ['Ouverte', 'info'], COMPAREE: ['Comparée', 'brand'], EN_ATTENTE_FINANCE: ['Avis Finance', 'wait'],
+    EN_ATTENTE_DG: ['Arbitrage DG', 'wait'], ARBITREE: ['Arbitrée', 'ok'], CLOTUREE: ['Clôturée', 'ok'], REJETEE: ['Rejetée', 'ko'],
+  },
+  bc: {
+    BROUILLON: ['Brouillon', ''], VALIDE: ['Validé', 'info'], ENVOYE: ['Envoyé', 'brand'],
+    PARTIELLEMENT_RECU: ['Partiellement reçu', 'wait'], RECU: ['Reçu', 'ok'], CLOTURE: ['Clôturé', 'ok'], ANNULE: ['Annulé', 'ko'],
+  },
+  avenant: {
+    BROUILLON: ['Brouillon', ''], EN_ATTENTE_FINANCE: ['Avis Finance', 'wait'], EN_ATTENTE_DG: ['Décision DG', 'wait'],
+    APPLIQUE: ['Appliqué', 'ok'], REFUSE: ['Refusé', 'ko'],
+  },
+  reception: { BROUILLON: ['Brouillon', ''], CONTROLE_QUALITE: ['Contrôle qualité', 'wait'], VALIDEE: ['Validée', 'ok'], ANNULEE: ['Annulée', 'ko'] },
+  retour: { BROUILLON: ['Brouillon', ''], VALIDE: ['Validé', 'info'], AVOIR_RECU: ['Avoir reçu', 'ok'], REMPLACE: ['Remplacé', 'ok'] },
+  avoir: { NON_IMPUTE: ['Non imputé', 'wait'], PARTIELLEMENT_IMPUTE: ['Partiellement imputé', 'info'], IMPUTE: ['Imputé', 'ok'], ANNULE: ['Annulé', 'ko'] },
+  facture: {
+    SAISIE: ['Saisie', 'info'], BLOQUEE_LITIGE: ['Bloquée litige', 'ko'], VALIDEE_A_PAYER: ['Validée à payer', 'brand'],
+    PARTIELLEMENT_PAYEE: ['Partiellement payée', 'wait'], SOLDEE: ['Soldée', 'ok'], ANNULEE: ['Annulée', ''],
+  },
+  inventaire: {
+    OUVERT: ['Ouvert', 'info'], EN_COMPTAGE: ['En comptage', 'wait'], RAPPROCHE: ['Rapproché', 'brand'],
+    EN_VALIDATION: ['En validation', 'wait'], CLOTURE: ['Clôturé', 'ok'], ANNULE: ['Annulé', 'ko'],
+  },
+  immo: { EN_STOCK: ['En stock', 'info'], EN_SERVICE: ['En service', 'ok'], EN_MAINTENANCE: ['En maintenance', 'wait'], REFORME: ['Réformée', 'ko'], CEDE: ['Cédée', ''] },
 }
 
 export function etat(type, valeur) {
@@ -95,4 +130,14 @@ export const TYPES_BESOIN = { CREATION: 'Création de poste', REMPLACEMENT: 'Rem
 export const TYPES_UNITE = { DIRECTION: 'Direction', DEPARTEMENT: 'Département', SERVICE: 'Service', SECTION: 'Section' }
 export const MOTIFS_DEPART = {
   DEMISSION: 'Démission', LICENCIEMENT: 'Licenciement', FIN_CONTRAT: 'Fin de contrat', RETRAITE: 'Retraite', AUTRE: 'Autre',
+}
+export const NATURES_BUDGET = { RH: 'RH', APPROVISIONNEMENT: 'Approvisionnement', INVESTISSEMENT: 'Investissement' }
+export const PERIMETRES_DELEGATION = { TOUT: 'Tout', RH: 'RH', APPROVISIONNEMENT: 'Approvisionnement', FINANCE: 'Finance' }
+export const CATEGORIES_ARTICLE = {
+  MATIERE_PREMIERE: 'Matière première',
+  MARCHANDISE_REVENTE: 'Marchandise revente',
+  FOURNITURE: 'Fourniture',
+  EQUIPEMENT: 'Équipement',
+  IMMOBILISATION: 'Immobilisation',
+  SERVICE: 'Service',
 }
