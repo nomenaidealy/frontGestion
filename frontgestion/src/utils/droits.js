@@ -29,8 +29,24 @@ export const DROITS = {
   'appro.consultations.consulter': ['Acheteur', 'ResponsableAppro', 'Finance', 'DG', 'ADMIN'],
   'appro.consultations.gerer': ['Acheteur', 'ResponsableAppro'],
 
+  // ---------------------------------------------------------------- A4 — Paiements fournisseurs
+  'appro.paiements.consulter': ['Finance', 'DG'],
+  'appro.paiements.enregistrer': ['Finance'],
+  'appro.factures.consulter': ['Finance', 'DG', 'ResponsableAppro'],
+  'appro.factures.gerer': ['Finance'],
+  'appro.avoirs.consulter': ['Finance', 'DG', 'ResponsableAppro'],
+  'appro.avoirs.gerer': ['Finance'],
+
   // ---------------------------------------------------------------- A3 — Bons de commande
   'appro.commandes.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.avenants.creer': ['Acheteur', 'ResponsableAppro'],
+  'appro.avenants.validerMineur': ['ResponsableAppro', 'DG'],
+  'appro.avenants.avisFinance': ['Finance'],
+  'appro.avenants.decisionDg': ['DG'],
+
+  'appro.reclamations.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.reclamations.gerer': ['Magasinier', 'ControleurQualite', 'Acheteur', 'ResponsableAppro'],
+  'appro.retours.gerer': ['Magasinier', 'ControleurQualite', 'ResponsableAppro'],
 
   // ---------------------------------------------------------------- A5 — Stocks
   'appro.stocks.consulter': ACTEURS_APPRO_ET_PILOTAGE,
