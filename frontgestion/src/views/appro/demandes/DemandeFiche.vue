@@ -503,7 +503,7 @@ async function confirmerReception() {
       <ul class="small">
         <li v-for="l in da.lignes.filter((x) => x.etat === 'SERVIE_STOCK')" :key="l.id">{{ l.articleLibelle }} — {{ qte(l.qteServieStock) }} {{ l.uniteBaseLibelle }}</li>
       </ul>
-      <p class="small muted mb-0">La demande passera à l'état Clôturée. Cette action est définitive et tracée à votre nom.</p>
+      <p class="small muted mb-0">La emande passera à l'état Clôturée. Cette action est définitive et tracée à votre nom.</p>
       <template #pied>
         <button type="button" class="btn btn-light" @click="confirmationReception = false">Annuler</button>
         <button type="button" class="btn btn-primary" :disabled="envoi" @click="confirmerReception"><Icon name="check" /> Je confirme la réception</button>
