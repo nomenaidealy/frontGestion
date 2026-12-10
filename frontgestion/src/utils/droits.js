@@ -28,6 +28,9 @@ export const DROITS = {
   // ---------------------------------------------------------------- A2 — Consultations
   'appro.consultations.consulter': ['Acheteur', 'ResponsableAppro', 'Finance', 'DG', 'ADMIN'],
   'appro.consultations.gerer': ['Acheteur', 'ResponsableAppro'],
+  // Indicatifs : les boutons suivent workflow.actions renvoyé par le back (titulaire/délégué poste_daf, poste_dg)
+  'appro.consultations.avisFinance': ['Finance'],
+  'appro.consultations.arbitrer': ['ResponsableAppro', 'DG'],
 
   // ---------------------------------------------------------------- A3 — Bons de commande
   'appro.commandes.consulter': ACTEURS_APPRO_ET_PILOTAGE,

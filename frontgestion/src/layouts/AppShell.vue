@@ -107,6 +107,35 @@ const groupes = computed(() => [
   },
 ].filter(Boolean).map((g) => ({ ...g, liens: g.liens.filter(Boolean) })).filter((g) => g.liens.length))
 
+// Sections déroulables : état ouvert/fermé par module, gardé dans ce navigateur.
+// Par défaut, seule la section contenant la page courante est ouverte.
+const CLE_SECTIONS = 'sirh.menuSections'
+const sections = ref({})
+try { sections.value = JSON.parse(localStorage.getItem(CLE_SECTIONS) || '{}') } catch { /* stockage indisponible */ }
+const lienActif = (l) => (l.exact ? route.path === l.to : route.path === l.to || route.path.startsWith(l.to + '/'))
+const contientActif = (g) => g.liens.some(lienActif)
+const estOuvert = (g) => !g.titre || (sections.value[g.titre] ?? contientActif(g))
+function basculerSection(g) {
+  sections.value = { ...sections.value, [g.titre]: !estOuvert(g) }
+  try { localStorage.setItem(CLE_SECTIONS, JSON.stringify(sections.value)) } catch { /* sans effet */ }
+}
+const totalSection = (g) => g.liens.reduce((s, l) => s + (Number(l.compte) || 0), 0)
+// Barre en icônes seules (grand écran) : pas de titres, donc tous les liens restent visibles
+const grandEcran = window.matchMedia('(min-width: 992px)')
+const icones = ref(false)
+const majIcones = () => { icones.value = replie.value && grandEcran.matches }
+watch(replie, majIcones, { immediate: true })
+grandEcran.addEventListener?.('change', majIcones)
+onBeforeUnmount(() => grandEcran.removeEventListener?.('change', majIcones))
+// En arrivant sur une page d'une section fermée, on l'ouvre
+watch(() => route.path, () => {
+  for (const g of groupes.value) {
+    if (g.titre && contientActif(g) && sections.value[g.titre] === false) {
+      sections.value = { ...sections.value, [g.titre]: true }
+    }
+  }
+})
+
 const roleAffiche = computed(() => (user.value?.roles || []).filter((r) => r !== 'Employe').join(', ') || 'Employé')
 
 watch(() => route.fullPath, () => {
@@ -135,12 +164,18 @@ async function deconnecter() {
 
       <nav>
         <div v-for="(g, i) in groupes" :key="i" class="side-group">
-          <div v-if="g.titre" class="side-group-title">{{ g.titre }}</div>
-          <RouterLink v-for="l in g.liens" :key="l.to" :to="l.to" class="side-link" :title="replie ? l.libelle : null">
-            <Icon :name="l.icone" />
-            <span>{{ l.libelle }}</span>
-            <span v-if="l.compte" class="side-count" :aria-label="`${l.compte} en attente`">{{ l.compte }}</span>
-          </RouterLink>
+          <button v-if="g.titre" type="button" class="side-group-title section-toggle" :aria-expanded="estOuvert(g)" :aria-controls="`section-${i}`" @click="basculerSection(g)">
+            <span>{{ g.titre }}</span>
+            <span v-if="!estOuvert(g) && totalSection(g)" class="side-count" :aria-label="`${totalSection(g)} en attente`">{{ totalSection(g) }}</span>
+            <Icon name="back" class="section-chevron" :class="{ ouvert: estOuvert(g) }" />
+          </button>
+          <div v-show="icones || estOuvert(g)" :id="`section-${i}`">
+            <RouterLink v-for="l in g.liens" :key="l.to" :to="l.to" class="side-link" :title="replie ? l.libelle : null">
+              <Icon :name="l.icone" />
+              <span>{{ l.libelle }}</span>
+              <span v-if="l.compte" class="side-count" :aria-label="`${l.compte} en attente`">{{ l.compte }}</span>
+            </RouterLink>
+          </div>
         </div>
       </nav>
 
@@ -186,3 +221,15 @@ async function deconnecter() {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Titre de section cliquable (menu déroulant par module) */
+.section-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent; cursor: pointer;
+  text-align: left; border-radius: 6px; padding-top: 4px; padding-bottom: 4px; margin-bottom: 2px;
+}
+.section-toggle:hover { color: #fff; background: rgba(255, 255, 255, .04); }
+.section-toggle > span:first-child { flex: 1; }
+.section-chevron { width: 14px; height: 14px; flex: none; transform: rotate(180deg); transition: transform .18s; }
+.section-chevron.ouvert { transform: rotate(-90deg); }
+</style>
