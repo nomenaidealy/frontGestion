@@ -105,8 +105,27 @@ const regleEtat = computed(() => {
   return d.dateReceptionInterne ? 'Toutes les lignes sont servies et la réception est confirmée.' : 'Toutes les lignes sont servies ; la réception interne reste à confirmer.'
 })
 
+// ---------------------------------------------------------------- Historique lisible + par ligne (RG-DA-11)
+const ACTIONS_HISTO = {
+  CREATION: 'Création', MODIFICATION: 'Modification du brouillon', SOUMISSION: 'Soumission',
+  VALIDATION_N1: 'Validation N+1', REFUS_N1: 'Refus N+1', ANNULATION: 'Annulation de la demande',
+  ANNULATION_LIGNE: 'Annulation de ligne', ABANDON_RELIQUAT: 'Abandon du reliquat',
+  RECALCUL_ETAT: 'Changement d’état', CHANGEMENT_ETAT_LIGNE: 'Changement d’état de ligne',
+  SERVICE_STOCK: 'Service sur stock', CONFIRMATION_RECEPTION: 'Réception confirmée',
+}
+const libelleAction = (a) => ACTIONS_HISTO[a] || (a || '').replaceAll('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase())
+const articleDeLigne = (idLigne) => da.value?.lignes.find((l) => l.id === idLigne)?.articleLibelle || `ligne #${idLigne}`
+const histoLigne = (idLigne) => (da.value?.historique || []).filter((h) => h.idLigne === idLigne)
+const lignesOuvertes = ref(new Set())
+function basculerHisto(id) {
+  const s = new Set(lignesOuvertes.value)
+  s.has(id) ? s.delete(id) : s.add(id)
+  lignesOuvertes.value = s
+}
+// Dernière ligne active : l'annuler annule toute la demande
+const derniereLigneActive = computed(() => (da.value?.lignes || []).filter((x) => x.etat !== 'ANNULEE').length === 1)
 
-
+// Bouton « Consulter » : lignes prêtes pour une consultation fournisseurs
 const peutConsulter = computed(() =>
   peut('appro.consultations.gerer') && da.value?.lignes?.some((l) => l.etat === 'A_ACHETER'))
 
@@ -144,6 +163,7 @@ async function confirmer() {
     return
   }
   envoi.value = true
+  const etatAvant = da.value.etat
   try {
     const id = da.value.id
     da.value = await ({
@@ -152,10 +172,15 @@ async function confirmer() {
       annuler: () => demandesApi.annuler(id, texte.value),
       annulerLigne: () => demandesApi.annulerLigne(id, ligne.id, texte.value),
     }[action])()
-    toast.ok({ valider: 'Demande validée', refuser: 'Demande refusée', annuler: 'Demande annulée', annulerLigne: abandonReliquat(ligne) ? 'Reliquat abandonné' : 'Ligne annulée' }[action])
+    let msg = { valider: 'Demande validée', refuser: 'Demande refusée', annuler: 'Demande annulée',
+      annulerLigne: abandonReliquat(ligne) ? `Reliquat de « ${ligne.articleLibelle} » abandonné` : `Ligne « ${ligne.articleLibelle} » annulée` }[action]
+    if (action === 'annulerLigne' && da.value.etat !== etatAvant) msg += ` — la demande passe « ${etat('da', da.value.etat).libelle} »`
+    toast.ok(msg)
     dialogue.value = null
   } catch (e) {
     erreurDialogue.value = e.message
+    // 409 : la DA a changé entre-temps (consultation lancée, ligne servie…) → on rafraîchit les boutons
+    if (e.status === 409) charger()
   } finally {
     envoi.value = false
   }
@@ -276,7 +301,6 @@ async function confirmerReception() {
             :to="{ path: '/appro/consultations', query: { nouvelle: 1, da: da.reference } }"
             class="btn btn-primary"><Icon name="scale" /> Consulter</RouterLink>
       <button v-if="da.actions.peutAnnuler" type="button" class="btn btn-light" @click="ouvrir('annuler')">Annuler la demande</button>
-     
     </PageHeader>
 
     <div v-if="da.actions.peutValiderN1" class="alert alert-warning">Cette demande attend votre validation N+1.</div>
@@ -310,34 +334,57 @@ async function confirmerReception() {
             <table class="table">
               <thead><tr><th>Article</th><th class="num">Demandé</th><th class="num">Servi sur stock</th><th class="num">À acheter</th><th class="num" title="Disponible / réservé / net">Stock net</th><th class="num">Prix indicatif</th><th>État</th><th></th></tr></thead>
               <tbody>
-                <tr v-for="l in da.lignes" :key="l.id">
-                  <td>
-                    <span class="cell-main">{{ l.articleLibelle }}</span>
-                    <span class="cell-sub">{{ l.articleSku }}<template v-if="l.commentaire"> · {{ l.commentaire }}</template></span>
-                  </td>
-                  <td class="num">
-                    {{ qte(l.qteBaseDemandee) }} {{ l.uniteBaseLibelle }}
-                    <span v-if="l.idUnite !== l.idUniteBase" class="cell-sub">{{ qte(l.qteDemandee) }} {{ l.uniteLibelle }}</span>
-                  </td>
-                  <td class="num">{{ qte(l.qteServieStock) }}</td>
-                  <td class="num">{{ qte(l.qteAAcheter) }}</td>
-                  <td class="num nowrap">
-                    <template v-if="stockLigne(l).stockable && stockLigne(l).netDisponible !== null && stockLigne(l).netDisponible !== undefined">
-                      <b :class="Number(stockLigne(l).netDisponible) > 0 ? 'text-success' : 'muted'">{{ qte(stockLigne(l).netDisponible) }}</b>
-                      <span class="cell-sub">dispo {{ qte(stockLigne(l).physiqueDisponible) }} · rés. {{ qte(stockLigne(l).reserve) }}</span>
-                      <span v-if="da.idDepotCible && stockLigne(l).netDepotCible !== null && stockLigne(l).netDepotCible !== undefined" class="cell-sub">dépôt cible {{ qte(stockLigne(l).netDepotCible) }}</span>
-                    </template>
-                    <span v-else class="muted" title="Article non stockable">—</span>
-                  </td>
-                  <td class="num">{{ ariary(l.prixIndicatif) }}</td>
-                  <td><Statut type="daLigne" :valeur="l.etat" /></td>
-                  <td class="right nowrap">
-                    <button v-if="l.peutServirStock" type="button" class="btn btn-sm me-1" :class="l.etat === 'A_TRAITER' ? 'btn-primary' : 'btn-light'" @click="ouvrirServiceStock(l)">
-                      {{ l.etat === 'A_TRAITER' ? 'Servir / Arbitrer' : 'Servir sur stock' }}
-                    </button>
-                    <button v-if="l.peutAnnuler" type="button" class="btn btn-sm btn-light" :title="abandonReliquat(l) ? 'Abandonner le reliquat (le déjà-servi reste acquis)' : 'Annuler cette ligne'" @click="ouvrir('annulerLigne', l)"><Icon name="x" /></button>
-                  </td>
-                </tr>
+                <template v-for="l in da.lignes" :key="l.id">
+                  <tr :class="{ muted: l.etat === 'ANNULEE' }">
+                    <td>
+                      <span class="cell-main">{{ l.articleLibelle }}</span>
+                      <span class="cell-sub">{{ l.articleSku }}<template v-if="l.commentaire"> · {{ l.commentaire }}</template></span>
+                    </td>
+                    <td class="num">
+                      {{ qte(l.qteBaseDemandee) }} {{ l.uniteBaseLibelle }}
+                      <span v-if="l.idUnite !== l.idUniteBase" class="cell-sub">{{ qte(l.qteDemandee) }} {{ l.uniteLibelle }}</span>
+                    </td>
+                    <td class="num">{{ qte(l.qteServieStock) }}</td>
+                    <td class="num">{{ qte(l.qteAAcheter) }}</td>
+                    <td class="num nowrap">
+                      <template v-if="stockLigne(l).stockable && stockLigne(l).netDisponible !== null && stockLigne(l).netDisponible !== undefined">
+                        <b :class="Number(stockLigne(l).netDisponible) > 0 ? 'text-success' : 'muted'">{{ qte(stockLigne(l).netDisponible) }}</b>
+                        <span class="cell-sub">dispo {{ qte(stockLigne(l).physiqueDisponible) }} · rés. {{ qte(stockLigne(l).reserve) }}</span>
+                        <span v-if="da.idDepotCible && stockLigne(l).netDepotCible !== null && stockLigne(l).netDepotCible !== undefined" class="cell-sub">dépôt cible {{ qte(stockLigne(l).netDepotCible) }}</span>
+                      </template>
+                      <span v-else class="muted" title="Article non stockable">—</span>
+                    </td>
+                    <td class="num">{{ ariary(l.prixIndicatif) }}</td>
+                    <td><Statut type="daLigne" :valeur="l.etat" /></td>
+                    <td class="right nowrap">
+                      <button v-if="l.peutServirStock" type="button" class="btn btn-sm me-1" :class="l.etat === 'A_TRAITER' ? 'btn-primary' : 'btn-light'" @click="ouvrirServiceStock(l)">
+                        {{ l.etat === 'A_TRAITER' ? 'Servir / Arbitrer' : 'Servir sur stock' }}
+                      </button>
+                      <button v-if="histoLigne(l.id).length" type="button" class="btn btn-sm btn-light me-1"
+                              :title="lignesOuvertes.has(l.id) ? 'Masquer l’historique de la ligne' : 'Historique de la ligne'"
+                              :aria-expanded="lignesOuvertes.has(l.id)" @click="basculerHisto(l.id)">
+                        <Icon name="history" /> {{ histoLigne(l.id).length }}
+                      </button>
+                      <button v-if="l.peutAnnuler" type="button" class="btn btn-sm btn-light" :title="abandonReliquat(l) ? 'Abandonner le reliquat (le déjà-servi reste acquis)' : 'Annuler cette ligne'" @click="ouvrir('annulerLigne', l)"><Icon name="x" /></button>
+                    </td>
+                  </tr>
+                  <tr v-if="lignesOuvertes.has(l.id)" class="histo-ligne">
+                    <td colspan="8">
+                      <ul class="timeline mb-0">
+                        <li v-for="h in histoLigne(l.id)" :key="h.id" :class="{ danger: h.etatApres === 'ANNULEE' }">
+                          <div class="tl-head">
+                            {{ libelleAction(h.action) }}
+                            <span v-if="h.etatAvant && h.etatAvant !== h.etatApres" class="muted small">
+                              · {{ etat('daLigne', h.etatAvant).libelle }} → {{ etat('daLigne', h.etatApres).libelle }}
+                            </span>
+                          </div>
+                          <div class="tl-meta">{{ dateHeure(h.dateAction) }} · {{ h.auteur }}<template v-if="h.mentionDelegation"> · {{ h.mentionDelegation }}</template></div>
+                          <div v-if="h.commentaire" class="tl-body">{{ h.commentaire }}</div>
+                        </li>
+                      </ul>
+                    </td>
+                  </tr>
+                </template>
               </tbody>
             </table>
           </div>
@@ -373,7 +420,7 @@ async function confirmerReception() {
             <p v-if="!da.historique.length" class="small muted mb-0">Aucun événement.</p>
             <ul v-else class="timeline">
               <li v-for="h in da.historique" :key="h.id" :class="{ danger: ['REFUSEE', 'ANNULEE'].includes(h.etatApres) }">
-                <div class="tl-head">{{ h.action }}<template v-if="h.idLigne"> (ligne)</template></div>
+                <div class="tl-head">{{ libelleAction(h.action) }}<template v-if="h.idLigne"> — {{ articleDeLigne(h.idLigne) }}</template></div>
                 <div class="tl-meta">{{ dateHeure(h.dateAction) }} · {{ h.auteur }}<template v-if="h.mentionDelegation"> · {{ h.mentionDelegation }}</template></div>
                 <div v-if="h.commentaire" class="tl-body">{{ h.commentaire }}</div>
               </li>
@@ -388,6 +435,12 @@ async function confirmerReception() {
       <div v-if="dialogue.action === 'annulerLigne' && abandonReliquat(dialogue.ligne)" class="alert alert-light small py-2">
         Seul le reliquat non servi (<b>{{ qte(Number(dialogue.ligne.qteBaseDemandee) - Number(dialogue.ligne.qteServieStock)) }} {{ dialogue.ligne.uniteBaseLibelle }}</b>) sera abandonné ;
         les <b>{{ qte(dialogue.ligne.qteServieStock) }} {{ dialogue.ligne.uniteBaseLibelle }}</b> déjà remis sur stock restent acquis.
+      </div>
+      <div v-if="dialogue.action === 'annulerLigne' && !abandonReliquat(dialogue.ligne) && derniereLigneActive" class="alert alert-warning small py-2">
+        C'est la dernière ligne active : la demande entière passera à l'état <b>Annulée</b>.
+      </div>
+      <div v-if="dialogue.action === 'annuler'" class="alert alert-warning small py-2">
+        Toutes les lignes seront annulées. Action définitive et tracée à votre nom.
       </div>
       <label class="form-label" for="txt">{{ texteObligatoire ? 'Motif (obligatoire)' : 'Commentaire (facultatif)' }}</label>
       <textarea id="txt" v-model="texte" rows="3" class="form-control" :class="{ 'is-invalid': erreurDialogue }"></textarea>
@@ -450,7 +503,7 @@ async function confirmerReception() {
       <ul class="small">
         <li v-for="l in da.lignes.filter((x) => x.etat === 'SERVIE_STOCK')" :key="l.id">{{ l.articleLibelle }} — {{ qte(l.qteServieStock) }} {{ l.uniteBaseLibelle }}</li>
       </ul>
-      <p class="small muted mb-0">La demande passera à l'état Clôturée. Cette action est définitive et tracée à votre nom.</p>
+      <p class="small muted mb-0">La emande passera à l'état Clôturée. Cette action est définitive et tracée à votre nom.</p>
       <template #pied>
         <button type="button" class="btn btn-light" @click="confirmationReception = false">Annuler</button>
         <button type="button" class="btn btn-primary" :disabled="envoi" @click="confirmerReception"><Icon name="check" /> Je confirme la réception</button>
@@ -458,3 +511,8 @@ async function confirmerReception() {
     </Modal>
   </template>
 </template>
+
+<style scoped>
+.histo-ligne td { background: var(--bs-tertiary-bg, #f7f7f7); padding-top: .25rem; padding-bottom: .5rem; }
+tr.muted td { opacity: .6; }
+</style>
