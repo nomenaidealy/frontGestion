@@ -153,6 +153,7 @@ async function enregistrerRib() {
             <td class="num">{{ t.noteQualite }} / 20</td>
             <td><Statut type="tiers" :valeur="t.statut" /></td>
             <td class="right nowrap">
+              <RouterLink :to="{ path: '/appro/tarifs', query: { fournisseur: t.id } }" class="btn btn-sm btn-light me-1" @click.stop>Tarifs</RouterLink>
               <button v-if="peutVoirRibs" type="button" class="btn btn-sm btn-light me-1" @click.stop="ouvrirRibs(t)">RIB</button>
               <button v-if="peutEcrire" type="button" class="btn btn-sm btn-light" @click.stop="basculer(t)">{{ t.statut === 'ACTIF' ? 'Désactiver' : 'Réactiver' }}</button>
             </td>

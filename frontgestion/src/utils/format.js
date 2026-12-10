@@ -116,6 +116,12 @@ export const ETATS = {
     OUVERT: ['Ouvert', 'info'], EN_COMPTAGE: ['En comptage', 'wait'], RAPPROCHE: ['Rapproché', 'brand'],
     EN_VALIDATION: ['En validation', 'wait'], CLOTURE: ['Clôturé', 'ok'], ANNULE: ['Annulé', 'ko'],
   },
+  emplacement: { DISPONIBLE: ['Disponible', 'ok'], QUARANTAINE: ['Quarantaine', 'wait'], TRANSIT: ['Transit', 'info'], REBUT: ['Rebut', 'ko'] },
+  mouvement: {
+    ENTREE_INITIALE: ['Stock initial', 'info'], RECEPTION: ['Réception', 'ok'], SORTIE_INTERNE: ['Sortie interne', 'brand'],
+    TRANSFERT: ['Transfert', 'info'], RETOUR_FOURNISSEUR: ['Retour fournisseur', 'wait'], REBUT: ['Rebut', 'ko'], AJUSTEMENT_INVENTAIRE: ['Ajustement inventaire', 'wait'],
+  },
+  audit: { RH: ['RH', 'info'], APPROVISIONNEMENT: ['Approvisionnement', 'brand'] },
   immo: { EN_STOCK: ['En stock', 'info'], EN_SERVICE: ['En service', 'ok'], EN_MAINTENANCE: ['En maintenance', 'wait'], REFORME: ['Réformée', 'ko'], CEDE: ['Cédée', ''] },
 }
 
@@ -140,4 +146,22 @@ export const CATEGORIES_ARTICLE = {
   EQUIPEMENT: 'Équipement',
   IMMOBILISATION: 'Immobilisation',
   SERVICE: 'Service',
+}
+/** Paramètres de politique_appro (RG-REF-A08) : libellé, type de saisie et bornes contrôlées aussi côté serveur. */
+export const PARAMETRES_POLITIQUE = {
+  poste_daf: { libelle: 'Poste Finance (DAF)', type: 'poste' },
+  poste_dg: { libelle: 'Poste Direction générale', type: 'poste' },
+  min_proformas: { libelle: 'Pro-formas minimum', type: 'entier', min: 1, max: 20 },
+  note_qualite_defaut: { libelle: 'Note qualité par défaut (/20)', type: 'decimal', min: 0, max: 20 },
+  poids_equilibre: { libelle: 'Poids profil Équilibré (prix/délai/paiement/qualité)', type: 'poids' },
+  seuil_arbitrage_dg_ar: { libelle: "Seuil d'arbitrage DG", type: 'montant', dgSeul: true },
+  categories_arbitrage_dg: { libelle: 'Catégories toujours arbitrées par le DG', type: 'categories', dgSeul: true },
+  seuil_avenant_delai_jours: { libelle: 'Seuil avenant délai (jours)', type: 'entier', min: 0, max: 3650 },
+  plafond_surplus_reception_pct: { libelle: 'Surplus de réception toléré (%)', type: 'pct' },
+  tolerance_prix_pct: { libelle: 'Tolérance prix facture (%)', type: 'pct' },
+  tolerance_qte_facture_pct: { libelle: 'Tolérance quantité facture (%)', type: 'pct' },
+  seuil_ecart_inventaire_dg_ar: { libelle: "Seuil d'écart d'inventaire DG", type: 'montant', dgSeul: true },
+  preavis_echeance_facture_jours: { libelle: 'Préavis échéance facture (jours)', type: 'entier', min: 0, max: 3650 },
+  delai_separation_rib_paiement_jours: { libelle: 'Délai RIB récent → paiement (jours)', type: 'entier', min: 0, max: 3650 },
+  engagement_base: { libelle: "Base de l'engagement budgétaire", type: 'choix', choix: ['HT', 'TTC'] },
 }

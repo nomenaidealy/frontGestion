@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { articlesApi, fournisseursApi } from '@/api/appro/referentiels'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
@@ -12,6 +13,7 @@ import Icon from '@/components/ui/Icon.vue'
 
 const { peut } = useAuth()
 const toast = useToast()
+const route = useRoute()
 const peutEcrire = peut('appro.fournisseurs.gerer')
 
 const fournisseurs = ref([])
@@ -50,7 +52,8 @@ onMounted(async () => {
     ])
     articles.value = pageArticles.items // l'API articles est paginée (100 au plus par page)
     fournisseurs.value = fournisseurs.value.filter((t) => t.type !== 'CLIENT')
-    idTiers.value = fournisseurs.value[0]?.id ?? null
+    const demande = Number(route.query.fournisseur)
+    idTiers.value = fournisseurs.value.find((t) => t.id === demande)?.id ?? fournisseurs.value[0]?.id ?? null
   } catch (e) {
     erreur.value = e.message
   }

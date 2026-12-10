@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { demandesApi } from '@/api/appro/demandes'
 import { qte } from '@/api/appro/stocks'
 import { useToast } from '@/composables/useToast'
-import { dateFr, dateHeure, ariary } from '@/utils/format'
+import { dateFr, dateHeure, ariary, etat } from '@/utils/format'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import Statut from '@/components/ui/Statut.vue'
 import Chargement from '@/components/ui/Chargement.vue'
@@ -42,6 +42,76 @@ async function charger() {
     erreur.value = e.message
   }
 }
+
+// ---------------------------------------------------------------- Stock temps réel (C2, RG-DA-05)
+// Physique disponible, réservé et net tous dépôts actifs + net du dépôt cible, rafraîchis toutes les 15 s
+// tant que la DA est entre les mains du Service Achat.
+const stock = ref({}) // idLigne -> StockLigneDto
+const majStock = ref(null)
+const ETATS_STOCK_VIVANT = ['A_TRAITER_ACHAT', 'EN_COURS_ACHAT', 'COMMANDEE']
+const stockVivant = computed(() => !!da.value && ETATS_STOCK_VIVANT.includes(da.value.etat))
+let minuteurStock = null
+
+async function chargerStock() {
+  if (!da.value) return
+  try {
+    const lignes = await demandesApi.stock(da.value.id)
+    stock.value = Object.fromEntries(lignes.map((x) => [x.idLigne, x]))
+    majStock.value = new Date()
+  } catch { /* on garde les valeurs de la fiche */ }
+}
+function planifierStock() {
+  clearInterval(minuteurStock)
+  minuteurStock = null
+  if (stockVivant.value) minuteurStock = setInterval(() => { if (!document.hidden) chargerStock() }, 15000)
+}
+// Toute nouvelle version de la fiche (action, rechargement) relance une lecture du stock
+watch(da, (v, ancien) => {
+  if (!v) return
+  if (!ancien || ancien.id !== v.id || ancien.version !== v.version || ancien.etat !== v.etat) chargerStock()
+  planifierStock()
+})
+onBeforeUnmount(() => clearInterval(minuteurStock))
+
+/** Stock d'une ligne : temps réel si disponible, sinon valeurs de la fiche. */
+function stockLigne(l) {
+  const t = stock.value[l.id]
+  if (t) return t
+  return {
+    stockable: l.stockNetDisponible !== null && l.stockNetDisponible !== undefined,
+    physiqueDisponible: l.stockPhysiqueDisponible, reserve: l.stockReserve,
+    netDisponible: l.stockNetDisponible, netDepotCible: l.stockNetDepotCible,
+  }
+}
+
+// ---------------------------------------------------------------- État déduit des lignes (RG-DA-09)
+const ORDRE_LIGNES = ['A_TRAITER', 'A_ACHETER', 'EN_CONSULTATION', 'COMMANDEE', 'SERVIE_STOCK', 'ANNULEE']
+const repartition = computed(() => {
+  const n = {}
+  for (const l of da.value?.lignes || []) n[l.etat] = (n[l.etat] || 0) + 1
+  return ORDRE_LIGNES.filter((e) => n[e]).map((e) => ({ etat: e, nb: n[e] }))
+})
+const regleEtat = computed(() => {
+  const d = da.value
+  if (!d || ['BROUILLON', 'EN_VALIDATION_N1', 'REFUSEE'].includes(d.etat)) return null
+  const actives = d.lignes.filter((l) => l.etat !== 'ANNULEE')
+  if (!actives.length) return 'Toutes les lignes sont annulées.'
+  if (actives.some((l) => l.etat === 'EN_CONSULTATION')) return 'Au moins une ligne est en consultation.'
+  if (actives.some((l) => ['A_TRAITER', 'A_ACHETER'].includes(l.etat))) return 'Au moins une ligne reste à traiter ou à acheter.'
+  if (actives.some((l) => l.etat === 'COMMANDEE')) return 'Au moins une ligne est commandée (les autres sont servies).'
+  return d.dateReceptionInterne ? 'Toutes les lignes sont servies et la réception est confirmée.' : 'Toutes les lignes sont servies ; la réception interne reste à confirmer.'
+})
+
+// ---------------------------------------------------------------- Confirmation réception interne (RG-DA-07)
+const DELAI_AUTO_CONFIRMATION_JOURS = 3
+const confirmationReception = ref(false)
+const dateAutoConfirmation = computed(() => {
+  if (!da.value?.dateServieStock) return null
+  const d = new Date(da.value.dateServieStock)
+  d.setDate(d.getDate() + DELAI_AUTO_CONFIRMATION_JOURS)
+  return d
+})
+
 watch(() => props.id, charger)
 onMounted(charger)
 
@@ -93,6 +163,7 @@ const reliquatApercu = computed(() => {
 
 async function ouvrirServiceStock(ligne) {
   erreurService.value = ''
+  chargerStock()
   const besoinRestant = Math.max(0, Number(ligne.qteBaseDemandee) - Number(ligne.qteServieStock || 0))
   serviceStock.value = {
     ligne,
@@ -117,6 +188,13 @@ async function ouvrirServiceStock(ligne) {
   }
 }
 
+// Stock pris hors du dépôt cible : le serveur enchaîne un TRANSFERT vers le dépôt cible puis la SORTIE_INTERNE
+const avecTransfert = computed(() => !!da.value?.idDepotCible && !!emplacementSelectionne.value && !emplacementSelectionne.value.estDepotCible
+  && Number(serviceStock.value?.qteAServir) > 0)
+const stockDispoTotal = computed(() => (serviceStock.value?.emplacements || []).reduce((s, e) => s + Number(e.netDisponible || 0), 0))
+// RG-DA-06 : envoyer 100 % à l'achat malgré un stock disponible exige un motif écrit
+const motifRequis = computed(() => !!serviceStock.value && Number(serviceStock.value.qteAServir) === 0 && stockDispoTotal.value > 0)
+
 function choisirEmplacementStock() {
   if (!serviceStock.value || !emplacementSelectionne.value) return
   serviceStock.value.qteAServir = Math.min(serviceStock.value.besoinRestant, Number(emplacementSelectionne.value.netDisponible))
@@ -125,6 +203,23 @@ function choisirEmplacementStock() {
 async function confirmerServiceStock() {
   if (!serviceStock.value) return
   erreurService.value = ''
+  const q = Number(serviceStock.value.qteAServir) || 0
+  if (q < 0 || q > serviceStock.value.besoinRestant) {
+    erreurService.value = `La quantité à servir doit être comprise entre 0 et ${qte(serviceStock.value.besoinRestant)}.`
+    return
+  }
+  if (emplacementSelectionne.value && q > Number(emplacementSelectionne.value.netDisponible)) {
+    erreurService.value = `Stock insuffisant sur cet emplacement (disponible : ${qte(emplacementSelectionne.value.netDisponible)}).`
+    return
+  }
+  if (q > 0 && !serviceStock.value.idEmplacementSource) {
+    erreurService.value = 'Choisissez l’emplacement source.'
+    return
+  }
+  if (motifRequis.value && !serviceStock.value.commentaire?.trim()) {
+    erreurService.value = 'Du stock est disponible : un motif écrit est obligatoire pour tout envoyer à l’achat.'
+    return
+  }
   envoi.value = true
   try {
     const s = serviceStock.value
@@ -134,7 +229,7 @@ async function confirmerServiceStock() {
       passerReliquatAAcheter: s.passerReliquatAAcheter,
       commentaire: s.commentaire?.trim() || null,
     })
-    toast.ok(Number(s.qteAServir) > 0 ? 'Sortie de stock enregistrée' : 'Ligne transmise à l’achat')
+    toast.ok(Number(s.qteAServir) > 0 ? (avecTransfert.value ? 'Transfert et sortie de stock enregistrés' : 'Sortie de stock enregistrée') : 'Ligne transmise à l’achat')
     serviceStock.value = null
   } catch (e) {
     erreurService.value = e.message
@@ -147,6 +242,7 @@ async function confirmerReception() {
   envoi.value = true
   try {
     da.value = await demandesApi.confirmerReception(da.value.id)
+    confirmationReception.value = false
     toast.ok(`Réception confirmée — ${da.value.reference} clôturée`)
   } catch (e) { toast.erreur(e) } finally { envoi.value = false }
 }
@@ -167,20 +263,40 @@ async function confirmerReception() {
       <button v-if="da.actions.peutSoumettre" type="button" class="btn btn-primary" :disabled="envoi" @click="soumettre"><Icon name="send" /> Soumettre</button>
       <button v-if="da.actions.peutRefuserN1" type="button" class="btn btn-outline-danger" @click="ouvrir('refuser')">Refuser</button>
       <button v-if="da.actions.peutValiderN1" type="button" class="btn btn-primary" @click="ouvrir('valider')"><Icon name="check" /> Valider</button>
-      <button v-if="da.actions.peutConfirmerReception" type="button" class="btn btn-primary" :disabled="envoi" @click="confirmerReception"><Icon name="check" /> Confirmer la réception</button>
+      <button v-if="da.actions.peutConfirmerReception" type="button" class="btn btn-primary" :disabled="envoi" @click="confirmationReception = true"><Icon name="check" /> Confirmer la réception</button>
       <button v-if="da.actions.peutAnnuler" type="button" class="btn btn-light" @click="ouvrir('annuler')">Annuler la demande</button>
     </PageHeader>
 
     <div v-if="da.actions.peutValiderN1" class="alert alert-warning">Cette demande attend votre validation N+1.</div>
+    <div v-if="da.etat === 'SERVIE_STOCK' && !da.dateReceptionInterne" class="alert d-flex flex-wrap align-items-center gap-2" :class="da.actions.peutConfirmerReception ? 'alert-success' : 'alert-light'">
+      <Icon name="box" />
+      <span v-if="da.actions.peutConfirmerReception" class="flex-grow-1">
+        Vos articles vous ont été remis. Confirmez leur réception pour clôturer la demande<template v-if="dateAutoConfirmation"> ; sans action de votre part, elle sera confirmée automatiquement le <b>{{ dateFr(dateAutoConfirmation) }}</b></template>.
+      </span>
+      <span v-else class="flex-grow-1">
+        Articles remis au demandeur : en attente de sa confirmation de réception<template v-if="dateAutoConfirmation"> (confirmation automatique le {{ dateFr(dateAutoConfirmation) }})</template>.
+      </span>
+      <button v-if="da.actions.peutConfirmerReception" type="button" class="btn btn-sm btn-success" :disabled="envoi" @click="confirmationReception = true">Confirmer la réception</button>
+    </div>
     <div v-if="da.motifRefusAnnulation" class="alert alert-light"><b>Motif :</b> {{ da.motifRefusAnnulation }}</div>
 
     <div class="split">
       <div class="stack">
         <section class="panel">
-          <div class="panel-head"><div><h2>Articles</h2><p>Quantités en unité de base ; le stock affiché est celui du dépôt cible (ou l'ensemble des dépôts actifs si non précisé).</p></div></div>
+          <div class="panel-head">
+            <div>
+              <h2>Articles</h2>
+              <p>Quantités en unité de base. Stock net = disponible − réservé, tous dépôts actifs confondus<template v-if="da.depotCible"> (dont dépôt cible {{ da.depotCible }})</template>.</p>
+            </div>
+            <span v-if="stockVivant" class="small muted nowrap d-flex align-items-center gap-1">
+              <span class="status ok">Temps réel</span>
+              <template v-if="majStock">{{ majStock.toLocaleTimeString('fr-FR') }}</template>
+              <button type="button" class="btn btn-sm btn-light" title="Actualiser le stock" aria-label="Actualiser le stock" @click="chargerStock"><Icon name="refresh" /></button>
+            </span>
+          </div>
           <div class="table-responsive">
             <table class="table">
-              <thead><tr><th>Article</th><th class="num">Demandé</th><th class="num">Servi sur stock</th><th class="num">À acheter</th><th class="num">Stock net</th><th class="num">Prix indicatif</th><th>État</th><th></th></tr></thead>
+              <thead><tr><th>Article</th><th class="num">Demandé</th><th class="num">Servi sur stock</th><th class="num">À acheter</th><th class="num" title="Disponible / réservé / net">Stock net</th><th class="num">Prix indicatif</th><th>État</th><th></th></tr></thead>
               <tbody>
                 <tr v-for="l in da.lignes" :key="l.id">
                   <td>
@@ -193,7 +309,14 @@ async function confirmerReception() {
                   </td>
                   <td class="num">{{ qte(l.qteServieStock) }}</td>
                   <td class="num">{{ qte(l.qteAAcheter) }}</td>
-                  <td class="num">{{ l.stockNetDisponible === null ? '—' : qte(l.stockNetDisponible) }}</td>
+                  <td class="num nowrap">
+                    <template v-if="stockLigne(l).stockable && stockLigne(l).netDisponible !== null && stockLigne(l).netDisponible !== undefined">
+                      <b :class="Number(stockLigne(l).netDisponible) > 0 ? 'text-success' : 'muted'">{{ qte(stockLigne(l).netDisponible) }}</b>
+                      <span class="cell-sub">dispo {{ qte(stockLigne(l).physiqueDisponible) }} · rés. {{ qte(stockLigne(l).reserve) }}</span>
+                      <span v-if="da.idDepotCible && stockLigne(l).netDepotCible !== null && stockLigne(l).netDepotCible !== undefined" class="cell-sub">dépôt cible {{ qte(stockLigne(l).netDepotCible) }}</span>
+                    </template>
+                    <span v-else class="muted" title="Article non stockable">—</span>
+                  </td>
                   <td class="num">{{ ariary(l.prixIndicatif) }}</td>
                   <td><Statut type="daLigne" :valeur="l.etat" /></td>
                   <td class="right nowrap">
@@ -206,7 +329,11 @@ async function confirmerReception() {
               </tbody>
             </table>
           </div>
-          <div class="panel-foot" style="justify-content:flex-end">
+          <div class="panel-foot" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+            <span class="small d-flex flex-wrap align-items-center gap-1">
+              <template v-for="r in repartition" :key="r.etat"><span class="status" :class="etat('daLigne', r.etat).ton">{{ r.nb }} × {{ etat('daLigne', r.etat).libelle }}</span></template>
+              <span v-if="regleEtat" class="muted ms-1" title="État de la demande déduit de ses lignes (RG-DA-09)">→ {{ regleEtat }}</span>
+            </span>
             <span class="small">Montant indicatif total : <b>{{ ariary(da.montantIndicatifTotal) }}</b></span>
           </div>
         </section>
@@ -263,6 +390,7 @@ async function confirmerReception() {
       <div v-if="erreurService" class="alert alert-danger">{{ erreurService }}</div>
       <Chargement v-if="serviceStock.emplacements === null" />
       <template v-else>
+        <p v-if="!serviceStock.emplacements.length" class="alert alert-light small">Aucun stock disponible pour cet article : la ligne ne peut être que transmise à l'achat.</p>
         <p class="small mb-2">
           Besoin restant à satisfaire : <b>{{ qte(serviceStock.besoinRestant) }} {{ serviceStock.ligne.uniteBaseLibelle }}</b>
           (demandé {{ qte(serviceStock.ligne.qteBaseDemandee) }}, déjà servi {{ qte(serviceStock.ligne.qteServieStock) }}).
@@ -287,9 +415,12 @@ async function confirmerReception() {
             <label class="form-check-label" for="ss-achat">Envoyer le reliquat à l'achat ({{ qte(reliquatApercu) }})</label>
           </div>
           <div class="full">
-            <label class="form-label" for="ss-com">Commentaire {{ Number(serviceStock.qteAServir) === 0 ? '(obligatoire si stock disponible non servi)' : '(facultatif)' }}</label>
-            <input id="ss-com" v-model="serviceStock.commentaire" type="text" class="form-control" maxlength="255">
+            <label class="form-label" for="ss-com">{{ motifRequis ? 'Motif (obligatoire : du stock est disponible)' : 'Commentaire (facultatif)' }}</label>
+            <input id="ss-com" v-model="serviceStock.commentaire" type="text" class="form-control" :class="{ 'is-invalid': motifRequis && !serviceStock.commentaire?.trim() && erreurService }" maxlength="255">
           </div>
+        </div>
+        <div v-if="avecTransfert" class="alert alert-info small mt-2 mb-0">
+          <Icon name="swap" /> Stock pris hors du dépôt cible : un <code>TRANSFERT</code> vers <b>{{ da.depotCible }}</b> sera enregistré avant la remise au demandeur.
         </div>
         <div class="alert alert-light small mt-2 mb-0">
           Aperçu : <b>{{ qte(serviceStock.qteAServir) }}</b> servi(s) en <code>SORTIE_INTERNE</code> ·
@@ -299,6 +430,18 @@ async function confirmerReception() {
       <template #pied>
         <button type="button" class="btn btn-light" @click="serviceStock = null">Annuler</button>
         <button type="button" class="btn btn-primary" :disabled="envoi || serviceStock.emplacements === null" @click="confirmerServiceStock">Confirmer</button>
+      </template>
+    </Modal>
+
+    <Modal v-if="confirmationReception" titre="Confirmer la réception interne" @fermer="confirmationReception = false">
+      <p>Vous confirmez avoir reçu les articles de la demande <b>{{ da.reference }}</b> :</p>
+      <ul class="small">
+        <li v-for="l in da.lignes.filter((x) => x.etat === 'SERVIE_STOCK')" :key="l.id">{{ l.articleLibelle }} — {{ qte(l.qteServieStock) }} {{ l.uniteBaseLibelle }}</li>
+      </ul>
+      <p class="small muted mb-0">La demande passera à l'état Clôturée. Cette action est définitive et tracée à votre nom.</p>
+      <template #pied>
+        <button type="button" class="btn btn-light" @click="confirmationReception = false">Annuler</button>
+        <button type="button" class="btn btn-primary" :disabled="envoi" @click="confirmerReception"><Icon name="check" /> Je confirme la réception</button>
       </template>
     </Modal>
   </template>

@@ -9,6 +9,8 @@ export const demandesApi = {
   options: () => http.get(`${D}/options`),
   apercuCircuit: (nature) => http.get(`${D}/apercu-circuit${qs({ nature })}`),
   lire: (id) => http.get(`${D}/${id}`),
+  /** Stock temps réel (C2) des lignes : physique, réservé, net tous dépôts, net du dépôt cible. */
+  stock: (id) => http.get(`${D}/${id}/stock`),
   creer: (da) => http.post(D, da),
   modifier: (id, da) => http.put(`${D}/${id}`, da),
   soumettre: (id) => http.post(`${D}/${id}/soumettre`),

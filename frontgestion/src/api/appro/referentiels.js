@@ -44,4 +44,10 @@ export const entrepotsApi = {
   emplacements: (f = {}) => http.get(`${R}/emplacements${qs(f)}`),
   creerEmplacement: (e) => http.post(`${R}/emplacements`, e),
   modifierEmplacement: (id, e) => http.put(`${R}/emplacements/${id}`, e),
+  modifierEntite: (id, e) => http.put(`${R}/entites-legales/${id}`, e),
+  modifierSite: (id, s) => http.put(`${R}/sites/${id}`, s),
+  seuils: (f = {}) => http.get(`${R}/seuils${qs(f)}`),
+  creerSeuil: (s) => http.post(`${R}/seuils`, s),
+  modifierSeuil: (id, s) => http.put(`${R}/seuils/${id}`, s),
+  supprimerSeuil: (id) => http.del(`${R}/seuils/${id}`),
 }
