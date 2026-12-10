@@ -45,6 +45,7 @@ export function approRoutes(v) {
     { path: '/appro/factures', name: 'appro-factures', component: v('appro/factures/FacturesListe'), meta: { droit: 'appro.factures.consulter' } },
     { path: '/appro/factures/:id(\\d+)', name: 'appro-facture-fiche', component: v('appro/factures/FactureFiche'), props: true, meta: { droit: 'appro.factures.consulter' } },
     { path: '/appro/avoirs', name: 'appro-avoirs', component: v('appro/factures/AvoirsListe'), meta: { droit: 'appro.avoirs.consulter' } },
+    { path: '/appro/services-achetes', name: 'appro-services-achetes', component: v('appro/services/ServicesAchetes'), meta: { droit: 'appro.servicesAchetes.consulter' } },
     { path: '/appro/stocks', name: 'appro-stocks', component: v('appro/stocks/StockEtat'), meta: { droit: 'appro.stocks.consulter' } },
   ]
 }

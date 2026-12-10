@@ -74,6 +74,7 @@ export const DROITS = {
   'appro.retours.gerer': ['Magasinier', 'ControleurQualite', 'ResponsableAppro'],
 
   // ---------------------------------------------------------------- A5 — Stocks
+  'appro.servicesAchetes.consulter': APPRO_FINANCE_ET_DIRECTION,   // historique des services (pendant de l'état des stocks)
   'appro.stocks.consulter': APPRO_FINANCE_ET_DIRECTION,   // valorisation du stock
   'appro.stocks.repriseInitiale': ['ADMIN', 'ResponsableAppro'],
   'appro.inventaires.consulter': APPRO_FINANCE_ET_DIRECTION, // la Finance peut valider sous le seuil (§2.2)
