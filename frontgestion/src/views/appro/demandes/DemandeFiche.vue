@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { demandesApi } from '@/api/appro/demandes'
+import { signalementsApi } from '@/api/appro/signalements'
 import { qte } from '@/api/appro/stocks'
 import { useToast } from '@/composables/useToast'
 import { dateFr, dateHeure, ariary, etat } from '@/utils/format'
@@ -21,7 +22,39 @@ const texte = ref('')
 const erreurDialogue = ref('')
 const envoi = ref(false)
 
-const { peut } = useAuth()
+const { peut, currentUser } = useAuth()
+
+// ---------------------------------------------------------------- Défaut découvert après remise (demandeur)
+const signalements = ref([])
+const estDemandeur = computed(() => !!da.value && currentUser.value?.id === da.value.idDemandeur)
+const peutTraiterDefauts = peut('appro.reclamations.gerer')
+const defaut = ref(null) // { ligne, max, quantite, description, photo, erreur, envoi }
+/** Quantité encore signalable : remise au demandeur − signalements en attente de traitement. */
+function signalable(l) {
+  const enAttente = signalements.value.filter((x) => x.idDaLigne === l.id && x.statut === 'SIGNALE')
+    .reduce((t, x) => t + Number(x.quantite), 0)
+  return Math.max(0, Number(l.qteServieStock || 0) - enAttente)
+}
+async function chargerSignalements() {
+  try { signalements.value = await signalementsApi.parDemande(props.id) } catch { signalements.value = [] }
+}
+function ouvrirDefaut(l) {
+  const max = signalable(l)
+  defaut.value = { ligne: l, max, quantite: max === 1 ? 1 : null, description: '', photo: null, erreur: '', envoi: false }
+}
+async function envoyerDefaut() {
+  const d = defaut.value
+  const q = Number(d.quantite)
+  if (!q || q <= 0 || q > d.max) { d.erreur = `Quantité entre 1 et ${qte(d.max)}.`; return }
+  if (!d.description.trim()) { d.erreur = 'Décrivez le défaut constaté.'; return }
+  d.envoi = true
+  try {
+    const r = await signalementsApi.signaler(da.value.id, d.ligne.id, { quantite: q, description: d.description.trim() }, d.photo)
+    toast.ok(`Défaut ${r.reference} signalé au service Appro`)
+    defaut.value = null
+    await chargerSignalements()
+  } catch (e) { d.erreur = e.message } finally { if (defaut.value) defaut.value.envoi = false }
+}
 
 // Modale Servir sur stock / Arbitrage (RG-DA-05..06)
 const serviceStock = ref(null) // { ligne, emplacements: null | [], idEmplacementSource, qteAServir, passerReliquatAAcheter, commentaire, besoinRestant }
@@ -41,6 +74,7 @@ async function charger() {
   try {
     da.value = await demandesApi.lire(props.id)
     erreur.value = ''
+    chargerSignalements()
   } catch (e) {
     erreur.value = e.message
   }
@@ -112,6 +146,7 @@ const ACTIONS_HISTO = {
   ANNULATION_LIGNE: 'Annulation de ligne', ABANDON_RELIQUAT: 'Abandon du reliquat',
   RECALCUL_ETAT: 'Changement d’état', CHANGEMENT_ETAT_LIGNE: 'Changement d’état de ligne',
   SERVICE_STOCK: 'Service sur stock', CONFIRMATION_RECEPTION: 'Réception confirmée',
+  DEFAUT_REINTEGRE: 'Article défectueux repris',
 }
 const libelleAction = (a) => ACTIONS_HISTO[a] || (a || '').replaceAll('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase())
 const articleDeLigne = (idLigne) => da.value?.lignes.find((l) => l.id === idLigne)?.articleLibelle || `ligne #${idLigne}`
@@ -360,6 +395,9 @@ async function confirmerReception() {
                       <button v-if="l.peutServirStock" type="button" class="btn btn-sm me-1" :class="l.etat === 'A_TRAITER' ? 'btn-primary' : 'btn-light'" @click="ouvrirServiceStock(l)">
                         {{ l.etat === 'A_TRAITER' ? 'Servir / Arbitrer' : 'Servir sur stock' }}
                       </button>
+                      <button v-if="estDemandeur && signalable(l) > 0" type="button" class="btn btn-sm btn-light me-1" title="Signaler un défaut sur un article reçu" @click="ouvrirDefaut(l)">
+                        <Icon name="alert" /> Défaut
+                      </button>
                       <button v-if="histoLigne(l.id).length" type="button" class="btn btn-sm btn-light me-1"
                               :title="lignesOuvertes.has(l.id) ? 'Masquer l’historique de la ligne' : 'Historique de la ligne'"
                               :aria-expanded="lignesOuvertes.has(l.id)" @click="basculerHisto(l.id)">
@@ -394,6 +432,30 @@ async function confirmerReception() {
               <span v-if="regleEtat" class="muted ms-1" title="État de la demande déduit de ses lignes (RG-DA-09)">→ {{ regleEtat }}</span>
             </span>
             <span class="small">Montant indicatif total : <b>{{ ariary(da.montantIndicatifTotal) }}</b></span>
+          </div>
+        </section>
+
+        <section v-if="signalements.length" class="panel">
+          <div class="panel-head">
+            <h2>Défauts signalés</h2>
+            <RouterLink v-if="peutTraiterDefauts" to="/appro/reclamations?vue=defauts" class="btn btn-sm btn-light">Traiter</RouterLink>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Signalement</th><th>Article</th><th class="num">Quantité</th><th>Défaut</th><th>Suite</th></tr></thead>
+              <tbody>
+                <tr v-for="x in signalements" :key="x.id">
+                  <td><span class="cell-main">{{ x.reference }}</span><span class="cell-sub">{{ dateFr(x.dateSignalement) }}</span></td>
+                  <td>{{ x.article }}</td>
+                  <td class="num">{{ qte(x.quantite) }} {{ x.uniteBase }}</td>
+                  <td class="small">{{ x.description }}</td>
+                  <td>
+                    <Statut type="signalement" :valeur="x.statut" />
+                    <div v-if="x.commentaireTraitement" class="small muted mt-1">{{ x.commentaireTraitement }}</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </section>
       </div>
@@ -495,6 +557,30 @@ async function confirmerReception() {
       <template #pied>
         <button type="button" class="btn btn-light" @click="serviceStock = null">Annuler</button>
         <button type="button" class="btn btn-primary" :disabled="envoi || serviceStock.emplacements === null" @click="confirmerServiceStock">Confirmer</button>
+      </template>
+    </Modal>
+
+    <Modal v-if="defaut" :titre="`Signaler un défaut — ${defaut.ligne.articleLibelle}`" @fermer="defaut = null">
+      <p class="small muted">Le service Appro reprendra l'article pour le remplacer ou le retourner au fournisseur.</p>
+      <div class="form-grid">
+        <div>
+          <label class="form-label" for="dq">Quantité défectueuse ({{ defaut.ligne.uniteBaseLibelle }})</label>
+          <input id="dq" v-model="defaut.quantite" type="number" min="0" :max="defaut.max" step="any" class="form-control">
+          <div class="form-text">{{ qte(defaut.max) }} au plus</div>
+        </div>
+        <div>
+          <label class="form-label" for="dp">Photo (facultative)</label>
+          <input id="dp" type="file" accept="image/*,application/pdf" class="form-control" @change="defaut.photo = $event.target.files[0] || null">
+        </div>
+        <div class="full">
+          <label class="form-label" for="dd">Défaut constaté</label>
+          <textarea id="dd" v-model="defaut.description" rows="3" class="form-control"></textarea>
+        </div>
+      </div>
+      <div v-if="defaut.erreur" class="alert alert-danger small py-2 mt-2 mb-0">{{ defaut.erreur }}</div>
+      <template #pied>
+        <button type="button" class="btn btn-light" @click="defaut = null">Fermer</button>
+        <button type="button" class="btn btn-primary" :disabled="defaut.envoi" @click="envoyerDefaut">Signaler</button>
       </template>
     </Modal>
 

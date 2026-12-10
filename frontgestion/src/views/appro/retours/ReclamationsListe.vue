@@ -13,12 +13,20 @@ import Chargement from '@/components/ui/Chargement.vue'
 import Pagination from '@/components/ui/Pagination.vue'
 import Modal from '@/components/ui/Modal.vue'
 import Icon from '@/components/ui/Icon.vue'
+import DefautsSignales from './DefautsSignales.vue'
+import { signalementsApi } from '@/api/appro/signalements'
 
 const { peut } = useAuth()
 const toast = useToast()
 const route = useRoute()
 const peutGerer = peut('appro.reclamations.gerer')
 const peutRetourner = peut('appro.retours.gerer')
+
+// Onglet « Défauts signalés » : défauts découverts par les demandeurs après avoir été servis
+const vue = ref(route.query.vue === 'defauts' ? 'defauts' : 'reclamations')
+const nbDefauts = ref(0)
+watch(() => route.query.vue, (v) => { vue.value = v === 'defauts' ? 'defauts' : 'reclamations' })
+signalementsApi.lister({ statut: 'SIGNALE', size: 1 }).then((p) => { nbDefauts.value = p.totalElements }).catch(() => {})
 
 const TYPES = { DEFAUT: 'Défaut', MAUVAISE_QUALITE: 'Mauvaise qualité', MANQUANT: 'Manquant', AUTRE: 'Autre' }
 const STATUTS = [['', 'Tous les statuts'], ['OUVERTE', 'Ouvertes'], ['EN_COURS', 'En cours'], ['CLOTUREE', 'Clôturées']]
@@ -195,9 +203,17 @@ async function supprimerRetour(br) {
 
 <template>
   <PageHeader titre="Réclamations fournisseur" sous-titre="Défauts, mauvaise qualité ou manquants constatés à la réception. Les pièces refusées en quarantaine repartent au fournisseur par bon de retour, contre un avoir ou un remplacement.">
-    <button v-if="peutGerer" type="button" class="btn btn-primary" @click="ouvrirSaisie"><Icon name="plus" /> Nouvelle réclamation</button>
+    <button v-if="peutGerer && vue === 'reclamations'" type="button" class="btn btn-primary" @click="ouvrirSaisie"><Icon name="plus" /> Nouvelle réclamation</button>
   </PageHeader>
 
+  <div class="segment mb-3" role="tablist">
+    <button type="button" role="tab" :class="{ on: vue === 'reclamations' }" @click="vue = 'reclamations'">Réclamations</button>
+    <button type="button" role="tab" :class="{ on: vue === 'defauts' }" @click="vue = 'defauts'">
+      Défauts signalés<template v-if="nbDefauts"> ({{ nbDefauts }})</template>
+    </button>
+  </div>
+
+  <template v-if="vue === 'reclamations'">
   <div class="filters">
     <select v-model="statut" class="form-select form-select-sm w-auto" aria-label="Statut"><option v-for="[k, l] in STATUTS" :key="k" :value="k">{{ l }}</option></select>
     <select v-model="type" class="form-select form-select-sm w-auto" aria-label="Type">
@@ -231,6 +247,8 @@ async function supprimerRetour(br) {
       <Pagination v-if="res" :page="res.page" :total-pages="res.totalPages" :total-elements="res.totalElements" @changer="(p) => { page = p; charger() }" />
     </div>
   </section>
+  </template>
+  <DefautsSignales v-else @compteur="nbDefauts = $event" />
 
   <!-- Nouvelle réclamation -->
   <Modal v-if="saisie" titre="Nouvelle réclamation fournisseur" large @fermer="saisie = null">

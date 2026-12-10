@@ -18,10 +18,12 @@ const peutMouvementer = peut('appro.stocks.mouvementManuel')
 const TYPES_MVT = {
   ENTREE_INITIALE: 'Stock initial', RECEPTION: 'Réception', SORTIE_INTERNE: 'Sortie interne', TRANSFERT: 'Transfert',
   AJUSTEMENT_INVENTAIRE: 'Ajustement inventaire', RETOUR_FOURNISSEUR: 'Retour fournisseur', REBUT: 'Mise au rebut',
+  RETOUR_INTERNE: 'Retour du demandeur',
 }
 const ORIGINES = {
   STOCK_INITIAL: 'Reprise initiale', DEMANDE_ACHAT: "Demande d'achat", RECEPTION: 'Réception', BON_RETOUR: 'Bon de retour',
   TRANSFERT: 'Transfert manuel', REQUALIFICATION: 'Requalification', REBUT: 'Mise au rebut', INVENTAIRE: 'Inventaire',
+  SIGNALEMENT_DEFAUT: 'Défaut signalé',
 }
 // Fiche à ouvrir selon le document d'origine résolu par le back, si l'utilisateur a le droit de la consulter
 // (sinon la référence s'affiche sans lien : la Finance voit le stock mais pas les réceptions, par exemple).

@@ -107,6 +107,7 @@ export const ETATS = {
   },
   reception: { BROUILLON: ['Brouillon', ''], CONTROLE_QUALITE: ['Contrôle qualité', 'wait'], VALIDEE: ['Validée', 'ok'], ANNULEE: ['Annulée', 'ko'] },
   reclamation: { OUVERTE: ['Ouverte', 'wait'], EN_COURS: ['En cours', 'info'], CLOTUREE: ['Clôturée', 'ok'] },
+  signalement: { SIGNALE: ['Signalé', 'wait'], REINTEGRE: ['Repris', 'ok'], CLASSE: ['Classé sans suite', ''] },
   retour: { BROUILLON: ['Brouillon', ''], VALIDE: ['Validé', 'info'], AVOIR_RECU: ['Avoir reçu', 'ok'], REMPLACE: ['Remplacé', 'ok'] },
   avoir: { NON_IMPUTE: ['Non imputé', 'wait'], PARTIELLEMENT_IMPUTE: ['Partiellement imputé', 'info'], IMPUTE: ['Imputé', 'ok'], ANNULE: ['Annulé', 'ko'] },
   litige: { OUVERT: ['Ouvert', 'ko'], RESOLU_AVOIR: ['Résolu par avoir', 'ok'], DEBLOQUE_EXCEPTION: ['Exception', 'wait'], ANNULE: ['Annulé', ''] },
@@ -122,6 +123,7 @@ export const ETATS = {
   mouvement: {
     ENTREE_INITIALE: ['Stock initial', 'info'], RECEPTION: ['Réception', 'ok'], SORTIE_INTERNE: ['Sortie interne', 'brand'],
     TRANSFERT: ['Transfert', 'info'], RETOUR_FOURNISSEUR: ['Retour fournisseur', 'wait'], REBUT: ['Rebut', 'ko'], AJUSTEMENT_INVENTAIRE: ['Ajustement inventaire', 'wait'],
+    RETOUR_INTERNE: ['Retour du demandeur', 'wait'],
   },
   audit: { RH: ['RH', 'info'], APPROVISIONNEMENT: ['Approvisionnement', 'brand'] },
   immo: { EN_STOCK: ['En stock', 'info'], EN_SERVICE: ['En service', 'ok'], EN_MAINTENANCE: ['En maintenance', 'wait'], REFORME: ['Réformée', 'ko'], CEDE: ['Cédée', ''] },

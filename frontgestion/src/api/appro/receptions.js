@@ -45,6 +45,7 @@ export function aplatir(fiche) {
     lignes: (fiche.lignes || []).map((l) => ({
       ...l,
       qteEnQuarantaine: qteEnQuarantaine(l),
+      qteRequalifiable: qteRequalifiable(l),
       reliquatBc: Math.max(0, Number(l.qteCommandee || 0) - Number(l.qteAccepteeCumulee || 0)),
     })),
   }
@@ -64,7 +65,14 @@ receptionsApi.lireFiche = async (id) => {
   }
 }
 
-/** Quantité encore en quarantaine sur une ligne : refusée − requalifiée − déjà retournée. */
+/** Quantité encore en quarantaine sur une ligne : refusée + reprise au demandeur − requalifiée − déjà retournée. */
 export function qteEnQuarantaine(l) {
-  return Math.max(0, Number(l.qteRefusee || 0) - Number(l.qteRequalifiee || 0) - Number(l.qteRetournee || 0))
+  const n = (v) => Number(v || 0)
+  return Math.max(0, n(l.qteRefusee) + n(l.qteReintegree) - n(l.qteRequalifiee) - n(l.qteRetournee))
+}
+
+/** Seules les pièces refusées à la réception se requalifient ; un article repris au demandeur n'est pas remis en stock. */
+export function qteRequalifiable(l) {
+  const n = (v) => Number(v || 0)
+  return Math.max(0, n(l.qteRefusee) - n(l.qteRequalifiee) - Math.max(0, n(l.qteRetournee) - n(l.qteReintegree)))
 }

@@ -72,10 +72,10 @@ async function annuler() {
 
 // Requalification quarantaine → disponible (RG-REC-08)
 const requal = ref(null)
-function ouvrirRequal(l) { requal.value = { ligne: l, quantite: n(l.qteEnQuarantaine), motif: '', erreur: '', envoi: false } }
+function ouvrirRequal(l) { requal.value = { ligne: l, quantite: n(l.qteRequalifiable), motif: '', erreur: '', envoi: false } }
 async function requalifier() {
   const q = requal.value
-  if (!(n(q.quantite) > 0) || n(q.quantite) > n(q.ligne.qteEnQuarantaine)) { q.erreur = `Quantité entre 0 et ${qte(q.ligne.qteEnQuarantaine)}.`; return }
+  if (!(n(q.quantite) > 0) || n(q.quantite) > n(q.ligne.qteRequalifiable)) { q.erreur = `Quantité entre 0 et ${qte(q.ligne.qteRequalifiable)}.`; return }
   if (!q.motif.trim()) { q.erreur = 'Le motif est obligatoire.'; return }
   q.envoi = true
   try {
@@ -151,7 +151,7 @@ async function reclamer() {
                   <td class="num">{{ qte(l.qteRequalifiee) }}</td>
                   <td class="num">{{ qte(l.reliquatBc) }}</td>
                   <td class="right">
-                    <button v-if="actions.peutRequalifier && n(l.qteEnQuarantaine) > 0" type="button" class="btn btn-sm btn-light" @click="ouvrirRequal(l)">Requalifier</button>
+                    <button v-if="actions.peutRequalifier && n(l.qteRequalifiable) > 0" type="button" class="btn btn-sm btn-light" @click="ouvrirRequal(l)">Requalifier</button>
                   </td>
                 </tr>
               </tbody>
@@ -213,11 +213,11 @@ async function reclamer() {
     <Modal v-if="requal" titre="Requalifier la quarantaine" @fermer="requal = null">
       <div v-if="requal.erreur" class="alert alert-danger">{{ requal.erreur }}</div>
       <p class="small">
-        <b>{{ requal.ligne.article }}</b> : {{ qte(requal.ligne.qteEnQuarantaine) }} {{ requal.ligne.unite }} en quarantaine.
+        <b>{{ requal.ligne.article }}</b> : {{ qte(requal.ligne.qteRequalifiable) }} {{ requal.ligne.unite }} requalifiable(s).
         La quantité requalifiée passe en stock disponible au prix du BC et augmente le cumul accepté (RG-REC-08).
       </p>
       <div class="form-grid">
-        <div><label class="form-label" for="rq-q">Quantité</label><input id="rq-q" v-model.number="requal.quantite" type="number" min="0" :max="requal.ligne.qteEnQuarantaine" step="any" class="form-control"></div>
+        <div><label class="form-label" for="rq-q">Quantité</label><input id="rq-q" v-model.number="requal.quantite" type="number" min="0" :max="requal.ligne.qteRequalifiable" step="any" class="form-control"></div>
         <div class="full"><label class="form-label" for="rq-m">Motif (obligatoire)</label><textarea id="rq-m" v-model="requal.motif" rows="2" class="form-control"></textarea></div>
       </div>
       <template #pied>
