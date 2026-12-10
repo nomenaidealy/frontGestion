@@ -108,6 +108,7 @@ async function annuler() {
           · <RouterLink :to="`/appro/commandes/${f.entete.idBc}`">{{ f.entete.referenceBc }}</RouterLink>
         </p>
       </template>
+      <a :href="facturesApi.pdfUrl(f.entete.id)" target="_blank" rel="noopener" class="btn btn-light"><Icon name="download" /> PDF</a>
       <template v-if="gerer">
         <button v-if="etat === 'SAISIE'" type="button" class="btn btn-primary" :disabled="occupe" @click="rapprocher"><Icon name="scale" /> Rapprocher (3 pièces)</button>
         <button v-if="etat === 'BLOQUEE_LITIGE'" type="button" class="btn btn-primary" :disabled="occupe || !f.peutDebloquer"

@@ -208,8 +208,9 @@ async function enregistrer() {
         </tbody>
       </table>
     </template>
-    <template v-if="fiche.entete && gerer && fiche.entete.etat === 'NON_IMPUTE'" #pied>
-      <button type="button" class="btn btn-outline-danger" @click="annulation = { motif: '', erreur: '', envoi: false }">Annuler l'avoir</button>
+    <template v-if="fiche.entete" #pied>
+      <a :href="avoirsApi.pdfUrl(fiche.entete.id)" target="_blank" rel="noopener" class="btn btn-light"><Icon name="download" /> Facture d'avoir (PDF)</a>
+      <button v-if="gerer && fiche.entete.etat === 'NON_IMPUTE'" type="button" class="btn btn-outline-danger" @click="annulation = { motif: '', erreur: '', envoi: false }">Annuler l'avoir</button>
     </template>
   </Modal>
 

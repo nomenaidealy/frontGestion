@@ -11,6 +11,8 @@ export const retoursApi = {
   /** f = { etat, suite, idReception, idReclamation, q, page, size } */
   lister: (f = {}) => http.get(`${R}${qs(f)}`),
   lire: (id) => http.get(`${R}/${id}`),
+  /** Bon de retour en PDF, servi inline : à ouvrir dans un nouvel onglet. */
+  pdfUrl: (id) => `${R}/${id}/pdf`,
   /** r = { idReception, idReclamation, suite: 'AVOIR'|'REMPLACEMENT', motif, dateRetour, lignes: [{ idReceptionLigne, quantite }] } */
   creer: (r) => http.post(R, r),
   valider: (id, version) => http.post(`${R}/${id}/valider${qs({ version })}`),

@@ -13,4 +13,6 @@ export const commandesApi = {
   cloturer: (id, motif) => http.post(`${B}/${id}/cloturer`, { motif }),
   /** PDF servi inline : à ouvrir dans un nouvel onglet. */
   pdfUrl: (id) => `${B}/${id}/pdf`,
+  /** État des reliquats (reste à livrer) du BC en PDF. */
+  reliquatsPdfUrl: (id) => `${B}/${id}/reliquats/pdf`,
 }

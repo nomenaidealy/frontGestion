@@ -107,6 +107,7 @@ async function marquerRemplace() {
           {{ e.fournisseur }} — suite : {{ SUITES_RETOUR[e.suite] || e.suite }} · {{ dateFr(e.dateRetour) }}
         </p>
       </template>
+      <a :href="retoursApi.pdfUrl(e.id)" target="_blank" rel="noopener" class="btn btn-light"><Icon name="download" /> PDF</a>
       <button v-if="actions.peutSupprimer" type="button" class="btn btn-light" :disabled="envoi" @click="supprimer"><Icon name="trash" /> Supprimer</button>
       <button v-if="actions.peutMarquerRemplace" type="button" class="btn btn-light" :disabled="envoi" @click="ouvrirRemplacement">Marquer remplacé</button>
       <button v-if="actions.peutValider" type="button" class="btn btn-primary" :disabled="envoi" @click="confirmation = true"><Icon name="check" /> Valider</button>

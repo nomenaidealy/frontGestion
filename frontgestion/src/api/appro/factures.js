@@ -5,6 +5,8 @@ import { qs } from './qs'
 export const facturesApi = {
   lister: (f = {}) => http.get(`/api/appro/factures${qs(f)}`),
   lire: (id) => http.get(`/api/appro/factures/${id}`),
+  /** PDF servi inline : à ouvrir dans un nouvel onglet. */
+  pdfUrl: (id) => `/api/appro/factures/${id}/pdf`,
   bcFacturables: (q) => http.get(`/api/appro/factures/bc-facturables${qs({ q })}`),
   saisir: (body) => http.post('/api/appro/factures', body),
   rapprocher: (id) => http.post(`/api/appro/factures/${id}/rapprocher`),
