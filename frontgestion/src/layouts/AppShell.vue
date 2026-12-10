@@ -72,7 +72,7 @@ const groupes = computed(() => [
     ],
   },
   {
-    titre: 'Approvisionnement',
+    titre: 'Achats',
     liens: [
       peut('appro.demandes.consulter') && { to: '/appro/demandes', icone: 'cart', libelle: "Demandes d'achat" },
       peut('appro.consultations.consulter') && { to: '/appro/consultations', icone: 'scale', libelle: 'Consultations' },
@@ -80,15 +80,30 @@ const groupes = computed(() => [
       peut('appro.receptions.consulter') && { to: '/appro/receptions', icone: 'inbox', libelle: 'Réceptions' },
       peut('appro.retours.consulter') && { to: '/appro/retours', icone: 'swap', libelle: 'Retours fournisseur' },
       peut('appro.reclamations.consulter') && { to: '/appro/reclamations', icone: 'alert', libelle: 'Réclamations' },
+    ],
+  },
+  {
+    titre: 'Stocks',
+    liens: [
+      peut('appro.stocks.consulter') && { to: '/appro/stocks', icone: 'box', libelle: 'État des stocks' },
+      peut('appro.inventaires.consulter') && { to: '/appro/inventaires', icone: 'clipboard', libelle: 'Inventaires' },
+      peut('appro.entrepots.consulter') && { to: '/appro/entrepots', icone: 'warehouse', libelle: 'Dépôts & Emplacements' },
+    ],
+  },
+  {
+    titre: 'Comptabilité fournisseurs',
+    liens: [
       peut('appro.factures.consulter') && { to: '/appro/factures', icone: 'file', libelle: 'Factures fournisseurs' },
       peut('appro.avoirs.consulter') && { to: '/appro/avoirs', icone: 'swap', libelle: 'Avoirs fournisseurs' },
       peut('appro.paiements.consulter') && { to: '/appro/paiements', icone: 'wallet', libelle: 'Paiements fournisseurs' },
-      peut('appro.stocks.consulter') && { to: '/appro/stocks', icone: 'box', libelle: 'État des stocks' },
-      peut('appro.inventaires.consulter') && { to: '/appro/inventaires', icone: 'clipboard', libelle: 'Inventaires' },
+    ],
+  },
+  {
+    titre: 'Référentiels achats',
+    liens: [
       peut('appro.articles.consulter') && { to: '/appro/articles', icone: 'tag', libelle: 'Articles & Unités' },
       peut('appro.fournisseurs.consulter') && { to: '/appro/fournisseurs', icone: 'building', libelle: 'Fournisseurs' },
-      peut('appro.fournisseurs.consulter') && { to: '/appro/tarifs', icone: 'tag', libelle: 'Tarifs fournisseur' },
-      peut('appro.entrepots.consulter') && { to: '/appro/entrepots', icone: 'warehouse', libelle: 'Dépôts & Emplacements' },
+      peut('appro.tarifs.consulter') && { to: '/appro/tarifs', icone: 'tag', libelle: 'Tarifs fournisseur' },
       peut('appro.politique.consulter') && { to: '/appro/politique', icone: 'settings', libelle: 'Politique & Seuils' },
     ],
   },

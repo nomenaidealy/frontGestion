@@ -23,10 +23,18 @@ const ORIGINES = {
   STOCK_INITIAL: 'Reprise initiale', DEMANDE_ACHAT: "Demande d'achat", RECEPTION: 'Réception', BON_RETOUR: 'Bon de retour',
   TRANSFERT: 'Transfert manuel', REQUALIFICATION: 'Requalification', REBUT: 'Mise au rebut', INVENTAIRE: 'Inventaire',
 }
-// Fiche à ouvrir selon le document d'origine résolu par le back (l'inventaire n'a pas encore d'écran).
-const ROUTES_ORIGINE = { DEMANDE_ACHAT: 'appro-demande-fiche', RECEPTION: 'appro-reception-fiche', BON_RETOUR: 'appro-retour-fiche' }
-const lienOrigine = (m) => (m.origineDocId && ROUTES_ORIGINE[m.origineDocType]
-  ? { name: ROUTES_ORIGINE[m.origineDocType], params: { id: m.origineDocId } } : null)
+// Fiche à ouvrir selon le document d'origine résolu par le back, si l'utilisateur a le droit de la consulter
+// (sinon la référence s'affiche sans lien : la Finance voit le stock mais pas les réceptions, par exemple).
+const ROUTES_ORIGINE = {
+  DEMANDE_ACHAT: ['appro-demande-fiche', 'appro.demandes.consulter'],
+  RECEPTION: ['appro-reception-fiche', 'appro.receptions.consulter'],
+  BON_RETOUR: ['appro-retour-fiche', 'appro.retours.consulter'],
+  INVENTAIRE: ['appro-inventaire-fiche', 'appro.inventaires.consulter'],
+}
+const lienOrigine = (m) => {
+  const r = m.origineDocId && ROUTES_ORIGINE[m.origineDocType]
+  return r && peut(r[1]) ? { name: r[0], params: { id: m.origineDocId } } : null
+}
 const MOTIF_MIN = 5
 
 const onglet = ref('etat')

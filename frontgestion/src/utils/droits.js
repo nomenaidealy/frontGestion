@@ -14,7 +14,15 @@ export const HORS_APPRO = 'HORS_APPRO'
 // Capacité calculée par le back d'après le poste occupé : DAF titulaire ou délégué (RG-DRT-A03).
 export const AVIS_FINANCE_APPRO = 'AVIS_FINANCE_APPRO'
 
-const ACTEURS_APPRO_ET_PILOTAGE = ['Acheteur', 'ResponsableAppro', 'Magasinier', 'ControleurQualite', 'Finance', 'DG', 'ADMIN']
+// Qui voit quoi : chaque service voit ses documents, le DG et l'ADMIN voient tout.
+//   Service Appro (achats, logistique)  : DA, consultations, BC, réceptions, retours, réclamations, référentiels, stocks
+//   Finance                             : BC (engagement), factures, avoirs, paiements, stocks & inventaires (valorisation,
+//                                         validation d'inventaire RG-INV), fournisseurs (RIB), politique appro
+//   DAF (capacité AVIS_FINANCE_APPRO)   : en plus, les consultations sur lesquelles il émet l'avis budgétaire
+const SERVICE_APPRO = ['Acheteur', 'ResponsableAppro', 'Magasinier', 'ControleurQualite']
+const SERVICE_APPRO_ET_DIRECTION = [...SERVICE_APPRO, 'DG', 'ADMIN']
+const APPRO_FINANCE_ET_DIRECTION = [...SERVICE_APPRO, 'Finance', 'DG', 'ADMIN']
+const FINANCE_ET_DIRECTION = ['Finance', 'DG']   // ADMIN exclu des documents comptables, comme les RIB
 
 export const DROITS = {
   // ---------------------------------------------------------------- SIRH soumis au cloisonnement RH
@@ -25,35 +33,35 @@ export const DROITS = {
   'appro.demandes.consulter': TOUS,    // tout salarié est demandeur ; le service filtre ce que chacun voit
   'appro.demandes.creer': TOUS,
   'appro.demandes.matierePremiere': ['Acheteur', 'ResponsableAppro'],
-  'appro.demandes.aTraiter': ['Acheteur', 'ResponsableAppro', 'Magasinier', 'Finance', 'DG', 'ADMIN'],
+  'appro.demandes.aTraiter': ['Acheteur', 'ResponsableAppro', 'Magasinier', 'DG', 'ADMIN'],
   'appro.demandes.servirStock': ['Acheteur', 'ResponsableAppro', 'Magasinier'],
 
   // ---------------------------------------------------------------- A2 — Consultations
-  'appro.consultations.consulter': ['Acheteur', 'ResponsableAppro', 'Finance', 'DG', 'ADMIN', AVIS_FINANCE_APPRO],
+  'appro.consultations.consulter': ['Acheteur', 'ResponsableAppro', 'DG', 'ADMIN', AVIS_FINANCE_APPRO], // Finance : DAF seulement
   'appro.consultations.gerer': ['Acheteur', 'ResponsableAppro'],
   // Indicatifs : les boutons suivent workflow.actions renvoyé par le back (titulaire/délégué poste_daf, poste_dg)
   'appro.consultations.avisFinance': [AVIS_FINANCE_APPRO], // DAF (ou délégué) uniquement, pas le simple rôle Finance
   'appro.consultations.arbitrer': ['ResponsableAppro', 'DG'],
 
   // ---------------------------------------------------------------- A4 — Paiements fournisseurs
-  'appro.paiements.consulter': ['Finance', 'DG'],
+  'appro.paiements.consulter': FINANCE_ET_DIRECTION,
   'appro.paiements.enregistrer': ['Finance'],
-  'appro.factures.consulter': ['Finance', 'DG', 'ResponsableAppro'],
+  'appro.factures.consulter': FINANCE_ET_DIRECTION,   // documents comptables : pas le service Appro
   'appro.factures.gerer': ['Finance'],
-  'appro.avoirs.consulter': ['Finance', 'DG', 'ResponsableAppro'],
+  'appro.avoirs.consulter': FINANCE_ET_DIRECTION,
   'appro.avoirs.gerer': ['Finance'],
 
   // ---------------------------------------------------------------- A3 — Bons de commande
-  'appro.commandes.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.commandes.consulter': APPRO_FINANCE_ET_DIRECTION,   // le BC engage le budget : la Finance le voit en entier
   // Indicatifs : les boutons suivent les « actions » renvoyées par le back
   'appro.commandes.valider': ['ResponsableAppro', 'DG'],
   'appro.commandes.gerer': ['Acheteur', 'ResponsableAppro'],
 
   // ---------------------------------------------------------------- A3 — Réceptions & retours
-  'appro.receptions.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.receptions.consulter': SERVICE_APPRO_ET_DIRECTION,
   'appro.receptions.saisir': ['Magasinier', 'ResponsableAppro'],
   'appro.receptions.controler': ['ControleurQualite', 'ResponsableAppro'],
-  'appro.retours.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.retours.consulter': SERVICE_APPRO_ET_DIRECTION,
 
   // ---------------------------------------------------------------- A3 — Avenants, réclamations (Sprint 3)
   'appro.avenants.creer': ['Acheteur', 'ResponsableAppro'],
@@ -61,25 +69,26 @@ export const DROITS = {
   'appro.avenants.avisFinance': ['Finance'],
   'appro.avenants.decisionDg': ['DG'],
 
-  'appro.reclamations.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.reclamations.consulter': SERVICE_APPRO_ET_DIRECTION,
   'appro.reclamations.gerer': ['Magasinier', 'ControleurQualite', 'Acheteur', 'ResponsableAppro'],
   'appro.retours.gerer': ['Magasinier', 'ControleurQualite', 'ResponsableAppro'],
 
   // ---------------------------------------------------------------- A5 — Stocks
-  'appro.stocks.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.stocks.consulter': APPRO_FINANCE_ET_DIRECTION,   // valorisation du stock
   'appro.stocks.repriseInitiale': ['ADMIN', 'ResponsableAppro'],
-  'appro.inventaires.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.inventaires.consulter': APPRO_FINANCE_ET_DIRECTION, // la Finance peut valider sous le seuil (§2.2)
   'appro.inventaires.gerer': ['ResponsableAppro', 'Magasinier'], // ouvrir, compter, rapprocher (validation : service)
   'appro.stocks.mouvementManuel': ['Magasinier', 'ResponsableAppro'],   // transfert et mise au rebut motivés
 
   // ---------------------------------------------------------------- A0 — Référentiels
-  'appro.articles.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.articles.consulter': SERVICE_APPRO_ET_DIRECTION,
   'appro.articles.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Acheteur'],
-  'appro.fournisseurs.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.fournisseurs.consulter': APPRO_FINANCE_ET_DIRECTION, // la Finance seule saisit les RIB
+  'appro.tarifs.consulter': SERVICE_APPRO_ET_DIRECTION,
   'appro.fournisseurs.gerer': ['ADMIN', 'DG', 'Finance', 'ResponsableAppro', 'Acheteur'],
   'appro.fournisseurs.ribs.consulter': ['ADMIN', 'DG', 'Finance', 'ResponsableAppro', 'Acheteur'],
   'appro.fournisseurs.ribs.gerer': ['Finance'],
-  'appro.entrepots.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.entrepots.consulter': SERVICE_APPRO_ET_DIRECTION,
   'appro.entrepots.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Magasinier'],
   'appro.entites.gerer': ['ADMIN', 'DG', 'ResponsableAppro'],
   'appro.politique.consulter': ['ADMIN', 'DG', 'Finance', 'ResponsableAppro', 'Acheteur'],
