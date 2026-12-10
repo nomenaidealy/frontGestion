@@ -31,8 +31,10 @@ async function charger() {
   try {
     const r = await receptionsApi.lireFiche(idReception)
     rec.value = r
+    // Une seule réclamation ouverte : on la présélectionne
+    const ouvertes = (r.reclamations || []).filter((d) => d.etat !== 'CLOTUREE')
     form.value = {
-      suite: 'AVOIR', motif: '', dateRetour: aujourdhui(), idReclamation: null,
+      suite: 'AVOIR', motif: '', dateRetour: aujourdhui(), idReclamation: ouvertes.length === 1 ? ouvertes[0].id : null,
       lignes: r.lignes.filter((l) => Number(l.qteEnQuarantaine) > 0).map((l) => ({
         idReceptionLigne: l.id, article: l.article, sku: l.sku, unite: l.unite, numeroLot: l.numeroLot,
         max: Number(l.qteEnQuarantaine), quantite: Number(l.qteEnQuarantaine),
@@ -50,6 +52,7 @@ const depasse = (l) => Number(l.quantite) > l.max + 1e-9 || Number(l.quantite) <
 async function enregistrer() {
   erreurEnvoi.value = ''
   const f = form.value
+  if (!f.idReclamation) { erreurEnvoi.value = 'Choisissez la réclamation à laquelle ce retour donne suite.'; return }
   if (!f.motif.trim()) { erreurEnvoi.value = 'Le motif du retour est obligatoire.'; return }
   if (!lignesRetournees.value.length) { erreurEnvoi.value = 'Saisissez au moins une quantité à retourner.'; return }
   if (f.lignes.some(depasse)) { erreurEnvoi.value = 'Une quantité dépasse la quarantaine disponible.'; return }
@@ -87,11 +90,12 @@ async function enregistrer() {
         <div class="form-grid mt-2">
           <div><label class="form-label" for="dr">Date du retour</label><input id="dr" v-model="form.dateRetour" type="date" class="form-control"></div>
           <div>
-            <label class="form-label" for="rc">Réclamation liée (facultatif)</label>
-            <select id="rc" v-model="form.idReclamation" class="form-select">
-              <option :value="null">Aucune</option>
+            <label class="form-label" for="rc">Réclamation</label>
+            <select v-if="reclamations.length" id="rc" v-model="form.idReclamation" class="form-select">
+              <option :value="null" disabled>Choisir…</option>
               <option v-for="d in reclamations" :key="d.id" :value="d.id">{{ d.reference }} — {{ TYPES_RECLAMATION[d.type] || d.type }}</option>
             </select>
+            <p v-else class="small muted mb-0">Aucune réclamation ouverte. <RouterLink :to="`/appro/receptions/${rec.id}`">Enregistrez-la depuis la réception</RouterLink> avant le retour.</p>
           </div>
           <div class="full"><label class="form-label" for="mo">Motif (obligatoire)</label><textarea id="mo" v-model="form.motif" rows="2" class="form-control"></textarea></div>
         </div>
@@ -120,7 +124,7 @@ async function enregistrer() {
 
     <div class="form-actions">
       <RouterLink :to="`/appro/receptions/${rec.id}`" class="btn btn-light">Annuler</RouterLink>
-      <button type="button" class="btn btn-primary" :disabled="envoi || !form.lignes.length" @click="enregistrer">Créer le bon de retour</button>
+      <button type="button" class="btn btn-primary" :disabled="envoi || !form.lignes.length || !reclamations.length" @click="enregistrer">Créer le bon de retour</button>
     </div>
   </template>
 </template>
