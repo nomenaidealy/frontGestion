@@ -7,6 +7,7 @@ import { reclamationsApi, TYPES_RECLAMATION } from '@/api/appro/reclamations'
 import { SUITES_RETOUR } from '@/api/appro/retours'
 import { qte } from '@/api/appro/stocks'
 import { useToast } from '@/composables/useToast'
+import { useAuth } from '@/composables/useAuth'
 import { dateFr, dateHeure } from '@/utils/format'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import Statut from '@/components/ui/Statut.vue'
@@ -28,8 +29,16 @@ onMounted(charger)
 
 const actions = computed(() => r.value?.actions || {})
 const n = (v) => Number(v || 0)
-const totalAccepte = computed(() => (r.value?.lignes || []).reduce((s, l) => s + n(l.qteAcceptee), 0))
-const totalRefuse = computed(() => (r.value?.lignes || []).reduce((s, l) => s + n(l.qteRefusee), 0))
+// Le demandeur (hors service Appro) n'ouvre que le service fait de ses demandes : ni liste des réceptions ni BC
+const { peut } = useAuth()
+const lecteurAppro = peut('appro.receptions.consulter')
+const voitBc = peut('appro.commandes.consulter')
+// Un service se constate (« service fait ») : il n'entre ni en stock ni en quarantaine.
+const estService = (l) => l.typeArticle === 'SERVICE'
+const queDesServices = computed(() => (r.value?.lignes || []).length > 0 && r.value.lignes.every(estService))
+const biens = computed(() => (r.value?.lignes || []).filter((l) => !estService(l)))
+const totalAccepte = computed(() => biens.value.reduce((s, l) => s + n(l.qteAcceptee), 0))
+const totalRefuse = computed(() => biens.value.reduce((s, l) => s + n(l.qteRefusee), 0))
 
 /** Erreur du back telle quelle ; sur un 409 (modifiée entre-temps, déjà validée…), on recharge. */
 function echec(e) {
@@ -47,7 +56,10 @@ async function soumettre() {
 }
 
 async function valider() {
-  if (!confirm(`Valider la réception ${r.value.reference} ?\n+${qte(totalAccepte.value)} en stock disponible, +${qte(totalRefuse.value)} en quarantaine. Cette opération impacte le stock et ne peut pas être refaite.`)) return
+  const message = queDesServices.value
+    ? `Valider le service fait ${r.value.reference} ?\nLes quantités acceptées sont constatées sur le bon de commande. Cette opération ne peut pas être refaite.`
+    : `Valider la réception ${r.value.reference} ?\n+${qte(totalAccepte.value)} en stock disponible, +${qte(totalRefuse.value)} en quarantaine. Cette opération impacte le stock et ne peut pas être refaite.`
+  if (!confirm(message)) return
   envoi.value = true
   try {
     const res = await receptionsApi.valider(r.value.id, r.value.version)
@@ -106,11 +118,11 @@ async function reclamer() {
   <div v-if="erreur" class="alert alert-danger">{{ erreur }}</div>
   <Chargement v-else-if="!r" />
   <template v-else>
-    <PageHeader :titre="`Réception ${r.reference}`" retour="/appro/receptions" retour-libelle="Réceptions">
+    <PageHeader :titre="`Réception ${r.reference}`" :retour="lecteurAppro ? '/appro/receptions' : '/appro/demandes'" :retour-libelle="lecteurAppro ? 'Réceptions' : 'Mes demandes'">
       <template #sous-titre>
         <p class="d-flex flex-wrap align-items-center gap-2">
           <Statut type="reception" :valeur="r.etat" />
-          {{ r.fournisseur }} — BL {{ r.numBl }} du {{ dateFr(r.dateReception) }}
+          {{ r.fournisseur }} — {{ queDesServices ? 'service fait' : 'BL' }} {{ queDesServices && r.numBl === 'Service fait' ? '' : r.numBl }} du {{ dateFr(r.dateReception) }}
         </p>
       </template>
       <button v-if="actions.peutAnnuler" type="button" class="btn btn-outline-danger" :disabled="envoi" @click="annul = { motif: '', erreur: '', envoi: false }">Annuler</button>
@@ -130,25 +142,30 @@ async function reclamer() {
           <div class="table-responsive">
             <table class="table">
               <thead>
-                <tr><th>Article</th><th class="num">BL</th><th class="num">Reçue</th><th class="num">Acceptée</th><th class="num">Refusée</th><th class="num">Quarantaine</th><th class="num">Retournée</th><th class="num">Requalifiée</th><th class="num">Reliquat BC</th><th></th></tr>
+                <tr v-if="queDesServices"><th>Service</th><th class="num">Réalisée</th><th class="num">Acceptée</th><th class="num">Non conforme</th><th class="num">Reste à réaliser</th><th></th></tr>
+                <tr v-else><th>Article</th><th class="num">BL</th><th class="num">Reçue</th><th class="num">Acceptée</th><th class="num">Refusée</th><th class="num">Quarantaine</th><th class="num">Retournée</th><th class="num">Requalifiée</th><th class="num">Reliquat BC</th><th></th></tr>
               </thead>
               <tbody>
                 <tr v-for="l in r.lignes" :key="l.id">
                   <td>
                     <span class="cell-main">{{ l.article }}</span>
-                    <span class="cell-sub">{{ l.sku }} · {{ l.unite }}</span>
+                    <span class="cell-sub">{{ l.sku }} · {{ l.unite }}<template v-if="estService(l)"> · service</template></span>
                     <span v-if="l.manquant" class="status wait">Manquant</span>
                     <span v-if="l.numeroLot" class="cell-sub">Lot {{ l.numeroLot }}<template v-if="l.dateExpiration"> · exp. {{ dateFr(l.dateExpiration) }}</template></span>
                     <span v-if="l.numerosSerie" class="cell-sub">Séries : {{ l.numerosSerie }}</span>
-                    <span v-if="l.motifRefus" class="cell-sub">Refus : {{ l.motifRefus }}</span>
+                    <span v-if="l.motifRefus" class="cell-sub">{{ estService(l) ? 'Non conforme' : 'Refus' }} : {{ l.motifRefus }}</span>
                   </td>
-                  <td class="num">{{ qte(l.qteBl) }}</td>
+                  <td v-if="!queDesServices" class="num">{{ estService(l) ? '—' : qte(l.qteBl) }}</td>
                   <td class="num">{{ qte(l.qteRecue) }}</td>
                   <td class="num"><b>{{ qte(l.qteAcceptee) }}</b></td>
                   <td class="num">{{ qte(l.qteRefusee) }}</td>
-                  <td class="num">{{ qte(l.qteEnQuarantaine) }}</td>
-                  <td class="num">{{ qte(l.qteRetournee) }}</td>
-                  <td class="num">{{ qte(l.qteRequalifiee) }}</td>
+                  <template v-if="queDesServices" />
+                  <template v-else-if="estService(l)"><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td></template>
+                  <template v-else>
+                    <td class="num">{{ qte(l.qteEnQuarantaine) }}</td>
+                    <td class="num">{{ qte(l.qteRetournee) }}</td>
+                    <td class="num">{{ qte(l.qteRequalifiee) }}</td>
+                  </template>
                   <td class="num">{{ qte(l.reliquatBc) }}</td>
                   <td class="right">
                     <button v-if="actions.peutRequalifier && n(l.qteRequalifiable) > 0" type="button" class="btn btn-sm btn-light" @click="ouvrirRequal(l)">Requalifier</button>
@@ -159,7 +176,7 @@ async function reclamer() {
           </div>
         </section>
 
-        <div class="grid-2" style="margin-top:18px">
+        <div :class="{ 'grid-2': !queDesServices }" style="margin-top:18px">
           <section class="panel">
             <div class="panel-head"><h2>Réclamations</h2></div>
             <div v-if="!r.reclamations?.length" class="panel-body"><p class="muted small mb-0">Aucune réclamation.</p></div>
@@ -170,7 +187,7 @@ async function reclamer() {
               </li>
             </ul>
           </section>
-          <section class="panel">
+          <section v-if="!queDesServices" class="panel">
             <div class="panel-head"><h2>Bons de retour</h2></div>
             <div v-if="!r.retours?.length" class="panel-body"><p class="muted small mb-0">Aucun bon de retour.</p></div>
             <ul v-else class="list-group list-group-flush">
@@ -184,14 +201,14 @@ async function reclamer() {
       </div>
 
       <section class="panel">
-        <div class="panel-head"><h2>Réception</h2></div>
+        <div class="panel-head"><h2>{{ queDesServices ? 'Service fait' : 'Réception' }}</h2></div>
         <div class="panel-body">
           <dl class="facts" style="grid-template-columns:1fr">
-            <div><dt>Bon de commande</dt><dd><RouterLink :to="`/appro/commandes/${r.idBc}`">{{ r.refBc }}</RouterLink> <Statut v-if="r.etatBc" type="bc" :valeur="r.etatBc" /></dd></div>
+            <div><dt>Bon de commande</dt><dd><RouterLink v-if="voitBc" :to="`/appro/commandes/${r.idBc}`">{{ r.refBc }}</RouterLink><template v-else>{{ r.refBc }}</template> <Statut v-if="r.etatBc" type="bc" :valeur="r.etatBc" /></dd></div>
             <div><dt>Fournisseur</dt><dd>{{ r.fournisseur }}</dd></div>
-            <div><dt>Dépôt</dt><dd>{{ r.depot }}</dd></div>
-            <div><dt>Bon de livraison</dt><dd>{{ r.numBl }}<template v-if="r.idDocumentBl"> · BL scanné joint</template></dd></div>
-            <div><dt>Magasinier</dt><dd>{{ r.magasinier || '—' }}</dd></div>
+            <div v-if="!queDesServices"><dt>Dépôt</dt><dd>{{ r.depot }}</dd></div>
+            <div><dt>{{ queDesServices ? 'Référence' : 'Bon de livraison' }}</dt><dd>{{ r.numBl }}<template v-if="r.idDocumentBl"> · BL scanné joint</template></dd></div>
+            <div><dt>{{ queDesServices ? 'Saisi par' : 'Magasinier' }}</dt><dd>{{ r.magasinier || '—' }}</dd></div>
             <div><dt>Contrôleur qualité</dt><dd>{{ r.controleurQualite || '—' }}</dd></div>
             <div><dt>Validée le</dt><dd>{{ r.dateValidation ? dateHeure(r.dateValidation) : '—' }}</dd></div>
             <div><dt>Stock impacté</dt><dd>{{ r.stockImpacte ? 'Oui' : 'Non' }}</dd></div>

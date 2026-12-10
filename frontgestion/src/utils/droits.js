@@ -60,6 +60,9 @@ export const DROITS = {
   // ---------------------------------------------------------------- A3 — Réceptions & retours
   'appro.receptions.consulter': SERVICE_APPRO_ET_DIRECTION,
   'appro.receptions.saisir': ['Magasinier', 'ResponsableAppro'],
+  // Ouvrir une réception (saisie, fiche) : le service Appro, ou le demandeur pour attester le service fait de sa DA
+  // (le back n'accepte du demandeur que ses propres lignes de service).
+  'appro.receptions.ouvrir': TOUS,
   'appro.receptions.controler': ['ControleurQualite', 'ResponsableAppro'],
   'appro.retours.consulter': SERVICE_APPRO_ET_DIRECTION,
 

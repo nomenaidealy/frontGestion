@@ -28,6 +28,8 @@ export const receptionsApi = {
 }
 /** Ancien nom conservé pour les écrans existants. */
 receptionsApi.soumettreControle = receptionsApi.envoyerAuControle
+/** Services de mes demandes à constater (« service fait » attesté par le demandeur). */
+receptionsApi.servicesAAttester = (idDa) => http.get(`/api/appro/receptions/services-a-attester${qs({ idDa })}`)
 
 /**
  * Fiche « à plat » pour les écrans réception / retour : { ...entete, refBc, motifSurplus, actions, lignes }.
@@ -67,12 +69,14 @@ receptionsApi.lireFiche = async (id) => {
 
 /** Quantité encore en quarantaine sur une ligne : refusée + reprise au demandeur − requalifiée − déjà retournée. */
 export function qteEnQuarantaine(l) {
+  if (l.typeArticle === 'SERVICE') return 0   // un service non conforme n'entre pas en stock
   const n = (v) => Number(v || 0)
   return Math.max(0, n(l.qteRefusee) + n(l.qteReintegree) - n(l.qteRequalifiee) - n(l.qteRetournee))
 }
 
 /** Seules les pièces refusées à la réception se requalifient ; un article repris au demandeur n'est pas remis en stock. */
 export function qteRequalifiable(l) {
+  if (l.typeArticle === 'SERVICE') return 0
   const n = (v) => Number(v || 0)
   return Math.max(0, n(l.qteRefusee) - n(l.qteRequalifiee) - Math.max(0, n(l.qteRetournee) - n(l.qteReintegree)))
 }

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { demandesApi } from '@/api/appro/demandes'
 import { signalementsApi } from '@/api/appro/signalements'
+import { receptionsApi } from '@/api/appro/receptions'
 import { qte } from '@/api/appro/stocks'
 import { useToast } from '@/composables/useToast'
 import { dateFr, dateHeure, ariary, etat } from '@/utils/format'
@@ -70,11 +71,18 @@ const titreDialogue = computed(() => dialogue.value?.action === 'annulerLigne' &
   ? 'Abandonner le reliquat' : TITRES[dialogue.value?.action])
 const texteObligatoire = computed(() => dialogue.value && dialogue.value.action !== 'valider')
 
+// Services de cette demande à constater par le demandeur (« service fait »)
+const servicesAAttester = ref([])
+async function chargerServicesAAttester() {
+  try { servicesAAttester.value = await receptionsApi.servicesAAttester(props.id) } catch { servicesAAttester.value = [] }
+}
+
 async function charger() {
   try {
     da.value = await demandesApi.lire(props.id)
     erreur.value = ''
     chargerSignalements()
+    chargerServicesAAttester()
   } catch (e) {
     erreur.value = e.message
   }
@@ -339,6 +347,15 @@ async function confirmerReception() {
     </PageHeader>
 
     <div v-if="da.actions.peutValiderN1" class="alert alert-warning">Cette demande attend votre validation N+1.</div>
+    <div v-for="s in servicesAAttester" :key="s.idBc" class="alert alert-light d-flex flex-wrap align-items-center gap-2">
+      <Icon name="check" />
+      <span class="flex-grow-1">
+        {{ s.nbServices > 1 ? `${s.nbServices} prestations commandées` : 'Une prestation commandée' }} à {{ s.fournisseur }} ({{ s.referenceBc }}).
+        Une fois réalisée, attestez le service fait.
+      </span>
+      <RouterLink v-if="s.idReceptionOuverte" :to="`/appro/receptions/${s.idReceptionOuverte}`" class="btn btn-light btn-sm">Reprendre {{ s.referenceReceptionOuverte }}</RouterLink>
+      <RouterLink v-else :to="{ path: '/appro/receptions/nouvelle', query: { idBc: s.idBc, idDa: s.idDa } }" class="btn btn-primary btn-sm">Constater le service fait</RouterLink>
+    </div>
     <div v-if="da.etat === 'SERVIE_STOCK' && !da.dateReceptionInterne" class="alert d-flex flex-wrap align-items-center gap-2" :class="da.actions.peutConfirmerReception ? 'alert-success' : 'alert-light'">
       <Icon name="box" />
       <span v-if="da.actions.peutConfirmerReception" class="flex-grow-1">
