@@ -124,7 +124,7 @@ async function creer() {
         <select id="mode" v-model="creation.mode" class="form-select"><option value="GLOBAL">Global (un seul fournisseur)</option><option value="ALLOTISSEMENT">Allotissement (par ligne)</option></select>
       </div>
       <div>
-        <label class="form-label" for="prof">Profil de pondération</label>
+        <label class="form-label" for="prof">Profil de pondération (Prix / Délai / Paiement / Qualité)</label>
         <select id="prof" v-model="creation.profil" class="form-select">
           <option v-for="(p, k) in PROFILS" :key="k" :value="k">{{ p.libelle }} ({{ p.poids.join(' / ') }})</option>
         </select>
