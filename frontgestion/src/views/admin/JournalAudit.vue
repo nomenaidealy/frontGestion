@@ -38,7 +38,7 @@ onMounted(charger)
             <td class="nowrap">{{ dateHeure(j.dateAction) }}</td>
             <td><span class="status" :class="j.module === 'APPROVISIONNEMENT' ? 'brand' : 'info'">{{ j.module || 'RH' }}</span></td>
             <td>{{ j.login || 'Anonyme' }}<span class="cell-sub">{{ j.adresseIp }}</span></td>
-            <td class="cell-main">{{ j.action }}</td>
+            <td class="cell-main">{{ j.action }}<span v-if="j.typeEntite" class="cell-sub">{{ j.typeEntite }}<template v-if="j.idEntite"> #{{ j.idEntite }}</template></span></td>
             <td><code>{{ j.methode }} {{ j.chemin }}</code></td>
             <td><span class="status" :class="j.statutHttp < 400 ? 'ok' : j.statutHttp === 403 ? 'wait' : 'ko'">{{ j.statutHttp < 400 ? 'Réussie' : j.statutHttp === 403 ? 'Accès refusé' : `Refusée (${j.statutHttp})` }}</span></td>
           </tr>
