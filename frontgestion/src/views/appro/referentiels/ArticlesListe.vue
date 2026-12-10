@@ -30,6 +30,7 @@ const PAGES = {
 const page_ = computed(() => PAGES[props.type] || PAGES.PRODUIT)
 const estProduit = computed(() => props.type === 'PRODUIT')
 const estService = computed(() => props.type === 'SERVICE')
+const estImmo = computed(() => props.type === 'IMMOBILISATION')
 // FIFO / CUMP ne concernent que les produits : un service ne se stocke pas, une immobilisation s'évalue à son coût d'acquisition
 const avecValorisation = computed(() => props.type === 'PRODUIT')
 
@@ -79,9 +80,9 @@ function ouvrir(art = null) {
   edition.value = art
     ? { id: art.id, sku: art.sku, libelle: art.libelle, description: art.description, idFamille: art.idFamille, categorie: art.categorie,
         idUniteBase: art.idUniteBase, tauxTva: art.tauxTva, valorisation: art.valorisation, tracabilite: art.tracabilite,
-        estStockable: art.estStockable, actif: art.actif, utilise: art.utilise }
+        estStockable: art.estStockable, actif: art.actif, utilise: art.utilise, dureeVieMois: art.dureeVieMois ?? null }
     : { sku: '', libelle: '', description: '', idFamille: null, categorie: estProduit.value ? 'FOURNITURE' : props.type,
-        idUniteBase: null, tauxTva: 20, valorisation: 'CUMP', tracabilite: 'AUCUN', estStockable: !estService.value, actif: true }
+        idUniteBase: null, tauxTva: 20, valorisation: 'CUMP', tracabilite: 'AUCUN', estStockable: !estService.value, actif: true, dureeVieMois: null }
   if (art) articlesApi.conversions(art.id).then((c) => { conversions.value = c }).catch(() => {})
 }
 
@@ -91,6 +92,7 @@ async function enregistrer() {
   const { id, utilise, ...corps } = edition.value
   corps.typeArticle = props.type
   if (!estProduit.value) corps.categorie = props.type
+  corps.dureeVieMois = estImmo.value && corps.dureeVieMois ? Number(corps.dureeVieMois) : null
   try {
     const dto = id ? await articlesApi.modifier(id, corps) : await articlesApi.creer(corps)
     toast.ok(`${page_.value.element} ${dto.sku} ${id ? 'modifié' : 'créé'}`)
@@ -206,6 +208,11 @@ async function creerReferentiel() {
           <option v-for="u in unites.filter((x) => x.actif || x.id === edition.idUniteBase)" :key="u.id" :value="u.id">{{ u.libelle }} ({{ u.code }})</option>
         </select>
         <div v-if="edition.utilise" class="form-text">Déjà utilisé : <template v-if="estProduit">la catégorie, </template>l'unité de base<template v-if="avecValorisation">, la valorisation</template><template v-if="!estService"> et la traçabilité</template> ne peuvent plus changer.</div>
+      </div>
+      <div v-if="estImmo">
+        <label class="form-label" for="duree">Durée de vie (mois)</label>
+        <input id="duree" v-model.number="edition.dureeVieMois" type="number" min="1" step="1" class="form-control" placeholder="ex. 60">
+        <div class="form-text">Base de l'amortissement linéaire ; préremplit la durée à la mise en service.</div>
       </div>
       <div><label class="form-label" for="tva">Taux de TVA (%)</label><input id="tva" v-model.number="edition.tauxTva" type="number" min="0" max="100" step="0.01" class="form-control"></div>
       <div v-if="avecValorisation">

@@ -126,7 +126,7 @@ export const ETATS = {
     RETOUR_INTERNE: ['Retour du demandeur', 'wait'],
   },
   audit: { RH: ['RH', 'info'], APPROVISIONNEMENT: ['Approvisionnement', 'brand'] },
-  immo: { EN_STOCK: ['En stock', 'info'], EN_SERVICE: ['En service', 'ok'], EN_MAINTENANCE: ['En maintenance', 'wait'], REFORME: ['Réformée', 'ko'], CEDE: ['Cédée', ''] },
+  immo: { EN_STOCK: ['En stock', 'info'], EN_SERVICE: ['En service', 'ok'], EN_MAINTENANCE: ['En maintenance', 'wait'], AMORTI: ['Amortie', 'brand'], REFORME: ['Réformée', 'ko'], CEDE: ['Cédée', ''] },
 }
 
 export function etat(type, valeur) {

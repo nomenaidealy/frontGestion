@@ -22,6 +22,8 @@ export function approRoutes(v) {
     { path: '/appro/demandes', name: 'appro-demandes', component: v('appro/demandes/DemandesListe'), meta: { droit: 'appro.demandes.consulter' } },
     { path: '/appro/demandes/nouvelle', name: 'appro-demande-nouvelle', component: v('appro/demandes/DemandeNouvelle'), meta: { droit: 'appro.demandes.creer' } },
     { path: '/appro/demandes/:id(\\d+)', name: 'appro-demande-fiche', component: v('appro/demandes/DemandeFiche'), props: true, meta: { droit: 'appro.demandes.consulter' } },
+    { path: '/appro/immobilisations', name: 'appro-immobilisations', component: v('appro/immobilisations/ImmobilisationsListe'), meta: { droit: 'appro.immobilisations.consulter' } },
+    { path: '/appro/immobilisations/:id(\\d+)', name: 'appro-immobilisation-fiche', component: v('appro/immobilisations/ImmobilisationFiche'), props: true, meta: { droit: 'appro.immobilisations.consulter' } },
 
     // === P3 : Consultations, Comparateur & Paiements ===
     { path: '/appro/consultations', name: 'appro-consultations', component: v('appro/consultations/ConsultationsListe'), meta: { droit: 'appro.consultations.consulter' } },
