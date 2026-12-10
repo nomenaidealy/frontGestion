@@ -81,6 +81,11 @@ export const DROITS = {
   'appro.stocks.consulter': APPRO_FINANCE_ET_DIRECTION,   // valorisation du stock
   'appro.stocks.repriseInitiale': ['ADMIN', 'ResponsableAppro'],
   'appro.inventaires.consulter': APPRO_FINANCE_ET_DIRECTION, // la Finance peut valider sous le seuil (§2.2)
+
+  // ---------------------------------------------------------------- A5 — Immobilisations (bonus, P2)
+  'appro.immobilisations.consulter': APPRO_FINANCE_ET_DIRECTION,
+  'appro.immobilisations.decider': ['ResponsableAppro', 'DG', 'ADMIN'],            // mise en service, réforme, cession
+  'appro.immobilisations.affecter': ['ResponsableAppro', 'Magasinier', 'DG', 'ADMIN'], // affectation, changement de statut
   'appro.inventaires.gerer': ['ResponsableAppro', 'Magasinier'], // ouvrir, compter, rapprocher (validation : service)
   'appro.stocks.mouvementManuel': ['Magasinier', 'ResponsableAppro'],   // transfert et mise au rebut motivés
 
