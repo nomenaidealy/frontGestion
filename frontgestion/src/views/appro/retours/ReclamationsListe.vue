@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { reclamationsApi, retoursApi } from '@/api/appro/retours'
 import { receptionsApi } from '@/api/appro/receptions'
 import { useAuth } from '@/composables/useAuth'
@@ -15,6 +16,7 @@ import Icon from '@/components/ui/Icon.vue'
 
 const { peut } = useAuth()
 const toast = useToast()
+const route = useRoute()
 const peutGerer = peut('appro.reclamations.gerer')
 const peutRetourner = peut('appro.retours.gerer')
 
@@ -44,7 +46,14 @@ async function charger() {
 let minuteur
 watch([statut, type], () => { page.value = 0; charger() })
 watch(q, () => { clearTimeout(minuteur); minuteur = setTimeout(() => { page.value = 0; charger() }, 300) })
-onMounted(charger)
+onMounted(async () => {
+  charger()
+  // Lien direct (ex. depuis un bon de retour)
+  const id = Number(route.query.id)
+  if (id) {
+    try { await ouvrirFiche(await reclamationsApi.lire(id)) } catch (e) { toast.erreur(e) }
+  }
+})
 
 // ------------------------------------------------------------------ Nouvelle réclamation
 const saisie = ref(null) // { recherche, receptions, idReception, lignes, idReceptionLigne, type, description, envoi }
@@ -52,7 +61,7 @@ const erreurSaisie = ref('')
 
 async function ouvrirSaisie() {
   erreurSaisie.value = ''
-  saisie.value = { recherche: '', receptions: null, idReception: '', lignes: [], idReceptionLigne: '', type: 'DEFAUT', description: '', envoi: false }
+  saisie.value = { recherche: '', receptions: null, idReception: '', lignes: [], idReceptionLigne: '', type: 'DEFAUT', description: '', preuve: null, envoi: false }
   chercherReceptions()
 }
 async function chercherReceptions() {
@@ -82,8 +91,10 @@ async function creer() {
     const r = await reclamationsApi.creer({
       idReception: Number(s.idReception), idReceptionLigne: s.idReceptionLigne ? Number(s.idReceptionLigne) : null,
       type: s.type, description: s.description,
-    })
-    toast.ok(`Réclamation ${r.reference} enregistrée`)
+    }, s.preuve)
+    toast.ok(r.noteQualiteFournisseur !== null && r.noteQualiteFournisseur !== undefined
+      ? `Réclamation ${r.reference} enregistrée — note qualité ${r.fournisseur} : ${r.noteQualiteFournisseur} / 20`
+      : `Réclamation ${r.reference} enregistrée`)
     saisie.value = null
     charger()
     ouvrirFiche(r)
@@ -251,6 +262,9 @@ async function supprimerRetour(br) {
     </div>
     <label class="form-label mt-3" for="rcl-desc">Description</label>
     <textarea id="rcl-desc" v-model="saisie.description" class="form-control" rows="3" placeholder="Constat précis : quantité, nature du défaut…"></textarea>
+    <label class="form-label mt-2" for="rcl-preuve">Preuve (photo, PV — facultatif)</label>
+    <input id="rcl-preuve" type="file" accept="application/pdf,image/*" class="form-control" @change="(e) => (saisie.preuve = e.target.files[0] || null)">
+    <div class="form-text">Chaque réclamation recalcule la note qualité du fournisseur (RG-RET-05).</div>
     <template #pied>
       <button type="button" class="btn btn-outline-secondary" @click="saisie = null">Annuler</button>
       <button type="button" class="btn btn-primary" :disabled="saisie.envoi || !saisie.idReception || !saisie.description.trim()" @click="creer">
@@ -268,6 +282,10 @@ async function supprimerRetour(br) {
       <div><dt>Type</dt><dd>{{ TYPES[fiche.rcl.type] }}<template v-if="fiche.rcl.article"> · {{ fiche.rcl.article }}</template></dd></div>
       <div><dt>Statut</dt><dd><Statut type="reclamation" :valeur="fiche.rcl.statut" /></dd></div>
       <div><dt>Ouverte par</dt><dd>{{ fiche.rcl.auteur }} · {{ dateHeure(fiche.rcl.dateCreation) }}</dd></div>
+      <div v-if="fiche.rcl.noteQualiteFournisseur !== null && fiche.rcl.noteQualiteFournisseur !== undefined">
+        <dt>Note qualité fournisseur</dt>
+        <dd><b :class="Number(fiche.rcl.noteQualiteFournisseur) < 10 ? 'text-danger' : ''">{{ fiche.rcl.noteQualiteFournisseur }} / 20</b> <span class="small muted">(recalculée, RG-RET-05)</span></dd>
+      </div>
     </dl>
     <p class="mb-3">{{ fiche.rcl.description }}</p>
 

@@ -112,7 +112,7 @@ async function enregistrer() {
   envoi.value = true
   try {
     const r = edition.value
-      ? await receptionsApi.modifier(props.id, entete.value.version, corps)
+      ? await receptionsApi.modifier(props.id, corps, entete.value.version)
       : await receptionsApi.creer(corps)
     toast.ok(edition.value ? `Réception ${r.entete.reference} modifiée` : `Réception ${r.entete.reference} enregistrée`)
     router.push(`/appro/receptions/${r.entete.id}`)

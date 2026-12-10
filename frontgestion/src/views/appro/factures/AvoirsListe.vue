@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { avoirsApi } from '@/api/appro/avoirs'
 import { facturesApi } from '@/api/appro/factures'
 import { fournisseursApi } from '@/api/appro/referentiels'
@@ -17,6 +18,7 @@ import Icon from '@/components/ui/Icon.vue'
 
 const { peut } = useAuth()
 const toast = useToast()
+const route = useRoute()
 const gerer = peut('appro.avoirs.gerer')
 const TYPES = { QUANTITE: 'Quantité', FINANCIER: 'Financier' }
 
@@ -42,7 +44,11 @@ async function charger() {
 let minuteur
 watch([type, etat, imputables], () => { page.value = 0; charger() })
 watch(q, () => { clearTimeout(minuteur); minuteur = setTimeout(() => { page.value = 0; charger() }, 300) })
-onMounted(charger)
+onMounted(() => {
+  charger()
+  // Lien direct (ex. depuis un bon de retour : avoir créé par C7)
+  if (Number(route.query.id)) ouvrirFiche(Number(route.query.id))
+})
 
 // ------------------------------------------------------------------ Fiche
 const fiche = ref(null)

@@ -1,18 +1,19 @@
-// Réclamations fournisseur (P4, RG-RET-01) — chaque réclamation pèse sur la note qualité (RG-RET-05).
+// Réclamations fournisseur (P4, RG-RET-01) : OUVERTE → EN_COURS (bon de retour validé) → CLOTUREE.
+// Chaque réclamation recalcule la note qualité du fournisseur (RG-RET-05).
 import { http } from '../http'
 import { qs } from './qs'
 
 const R = '/api/appro/reclamations'
 
 export const reclamationsApi = {
-  /** f = { statut, type, idTiers, idReception, q, page, size } — réponse paginée { content, … } */
+  /** f = { statut, type, idTiers, idReception, q, page, size } */
   lister: (f = {}) => http.get(`${R}${qs(f)}`),
   lire: (id) => http.get(`${R}/${id}`),
-  /** body = { idReception, idReceptionLigne, type, description } ; preuve facultative (multipart data + fichier). */
-  creer: (body, preuve) => {
-    if (!preuve) return http.post(R, body)
+  /** r = { idReception, idReceptionLigne, type, description } ; preuve facultative (multipart data + fichier). */
+  creer: (r, preuve) => {
+    if (!preuve) return http.post(R, r)
     const fd = new FormData()
-    fd.append('data', JSON.stringify(body))
+    fd.append('data', JSON.stringify(r))
     fd.append('fichier', preuve)
     return http.post(R, fd)
   },
@@ -25,3 +26,4 @@ export const TYPES_RECLAMATION = {
   MANQUANT: 'Manquant',
   AUTRE: 'Autre',
 }
+export const STATUTS_RECLAMATION = { OUVERTE: 'Ouverte', EN_COURS: 'En cours', CLOTUREE: 'Clôturée' }

@@ -55,6 +55,7 @@ export const DROITS = {
   'appro.receptions.controler': ['ControleurQualite', 'ResponsableAppro'],
   'appro.retours.consulter': ACTEURS_APPRO_ET_PILOTAGE,
 
+  // ---------------------------------------------------------------- A3 — Avenants, réclamations (Sprint 3)
   'appro.avenants.creer': ['Acheteur', 'ResponsableAppro'],
   'appro.avenants.validerMineur': ['ResponsableAppro', 'DG'],
   'appro.avenants.avisFinance': ['Finance'],
@@ -62,7 +63,7 @@ export const DROITS = {
 
   'appro.reclamations.consulter': ACTEURS_APPRO_ET_PILOTAGE,
   'appro.reclamations.gerer': ['Magasinier', 'ControleurQualite', 'Acheteur', 'ResponsableAppro'],
-  'appro.retours.gerer': ['Magasinier', 'ControleurQualite', 'ResponsableAppro'], // = BonRetourService.ROLES_SAISIE
+  'appro.retours.gerer': ['Magasinier', 'ControleurQualite', 'ResponsableAppro'],
 
   // ---------------------------------------------------------------- A5 — Stocks
   'appro.stocks.consulter': ACTEURS_APPRO_ET_PILOTAGE,

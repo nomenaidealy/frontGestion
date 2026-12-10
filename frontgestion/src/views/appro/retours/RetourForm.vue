@@ -5,7 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { receptionsApi } from '@/api/appro/receptions'
 import { retoursApi, SUITES_RETOUR } from '@/api/appro/retours'
-import { reclamationsApi, TYPES_RECLAMATION } from '@/api/appro/reclamations'
+import { TYPES_RECLAMATION } from '@/api/appro/reclamations'
 import { qte } from '@/api/appro/stocks'
 import { useToast } from '@/composables/useToast'
 import { aujourdhui } from '@/utils/format'
@@ -17,8 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 
-const rec = ref(null)        // entête de la réception
-const reclamations = ref([]) // réclamations ouvertes de la réception
+const rec = ref(null)
 const form = ref(null)
 const erreur = ref('')
 const erreurEnvoi = ref('')
@@ -30,18 +29,13 @@ async function charger() {
   const idReception = Number(route.query.idReception)
   if (!idReception) { erreur.value = 'Ouvrez la saisie depuis la fiche de la réception (bouton « Bon de retour »).'; return }
   try {
-    const [r, rc] = await Promise.all([
-      receptionsApi.lire(idReception),
-      reclamationsApi.lister({ idReception, size: 50 }).catch(() => ({ content: [] })),
-    ])
-    rec.value = r.entete
-    reclamations.value = (rc.content || []).filter((d) => d.statut !== 'CLOTUREE')
-    const quarantaine = (l) => Math.max(0, Number(l.qteRefusee || 0) - Number(l.qteRequalifiee || 0) - Number(l.qteRetournee || 0))
+    const r = await receptionsApi.lireFiche(idReception)
+    rec.value = r
     form.value = {
       suite: 'AVOIR', motif: '', dateRetour: aujourdhui(), idReclamation: null,
-      lignes: r.lignes.filter((l) => quarantaine(l) > 0).map((l) => ({
+      lignes: r.lignes.filter((l) => Number(l.qteEnQuarantaine) > 0).map((l) => ({
         idReceptionLigne: l.id, article: l.article, sku: l.sku, unite: l.unite, numeroLot: l.numeroLot,
-        max: quarantaine(l), quantite: quarantaine(l),
+        max: Number(l.qteEnQuarantaine), quantite: Number(l.qteEnQuarantaine),
       })),
     }
   } catch (e) { erreur.value = e.message }
@@ -49,6 +43,7 @@ async function charger() {
 watch(() => route.query.idReception, charger)
 onMounted(charger)
 
+const reclamations = computed(() => (rec.value?.reclamations || []).filter((d) => d.etat !== 'CLOTUREE'))
 const lignesRetournees = computed(() => (form.value?.lignes || []).filter((l) => Number(l.quantite) > 0))
 const depasse = (l) => Number(l.quantite) > l.max + 1e-9 || Number(l.quantite) < 0
 
@@ -75,7 +70,7 @@ async function enregistrer() {
   <Chargement v-else-if="!rec" />
   <template v-else>
     <PageHeader titre="Nouveau bon de retour" :retour="`/appro/receptions/${rec.id}`" retour-libelle="Fiche réception">
-      <template #sous-titre><p>Réception <b>{{ rec.reference }}</b> · BC {{ rec.referenceBc }} · {{ rec.fournisseur }}</p></template>
+      <template #sous-titre><p>Réception <b>{{ rec.reference }}</b> · BC {{ rec.refBc }} · {{ rec.fournisseur }}</p></template>
     </PageHeader>
 
     <div v-if="erreurEnvoi" class="alert alert-danger">{{ erreurEnvoi }}</div>
