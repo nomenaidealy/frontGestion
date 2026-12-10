@@ -12,7 +12,8 @@ export function useAuth() {
   /** a('RH', 'DG') : l'utilisateur a au moins un de ces rôles */
   const a = (...r) => r.some((x) => roles.value.includes(x))
   /** peut('appro.consultations.gerer') : droit nommé défini dans utils/droits.js */
-  const peut = (droit) => autorise(droit, roles.value)
+  const capacites = computed(() => currentUser.value?.capacites ?? [])
+  const peut = (droit) => autorise(droit, [...roles.value, ...capacites.value])
   /** Compte purement Approvisionnement : pas d'accès aux données RH (RG-DRT-A05) */
   const approSeulement = computed(() => estApproSeulement(roles.value))
 
