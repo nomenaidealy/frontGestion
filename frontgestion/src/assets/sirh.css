@@ -550,6 +550,8 @@ input[type='file'].form-control::file-selector-button {
 .alert-light, .alert-secondary { background: #f8faf9; border-color: var(--sirh-line); }
 .alert-link { font-weight: 600; color: inherit; }
 .alert-dismissible { padding-right: 40px; }
+/* Pictogramme dans un encadré : sans taille, un <svg> prend toute la largeur disponible. */
+.alert > svg { width: 16px; height: 16px; flex: none; vertical-align: -3px; margin-right: 4px; }
 .alert-dismissible .btn-close { position: absolute; top: 5px; right: 6px; }
 
 /* listes */

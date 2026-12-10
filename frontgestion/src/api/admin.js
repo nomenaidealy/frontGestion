@@ -12,5 +12,6 @@ export const adminApi = {
   reinitialiser: (id) => http.post(`/api/admin/utilisateurs/${id}/reinitialiser`),
   supprimer: (id) => http.del(`/api/admin/utilisateurs/${id}`),
   audit: (filtres) => http.get(`/api/admin/audit${query(filtres)}`),
+  auditModules: () => http.get('/api/admin/audit/modules'),
   comptesActifs: () => http.get('/api/utilisateurs/actifs'),
 }

@@ -28,6 +28,9 @@ const classement = ref(null) // réponse du comparateur
 const poids = reactive({ profil: 'EQUILIBRE', wPrix: 40, wDelai: 30, wPaiement: 15, wQualite: 15 })
 const sommePoids = computed(() => [poids.wPrix, poids.wDelai, poids.wPaiement, poids.wQualite].reduce((s, x) => s + (Number(x) || 0), 0))
 const modifiable = computed(() => c.value && ['OUVERTE', 'COMPAREE'].includes(c.value.etat) && peutEcrire)
+// Workflow P3 renvoyé par le back : actions possibles pour l'utilisateur connecté
+const actionAttendue = computed(() => Object.values(c.value?.workflow?.actions || {}).some(Boolean))
+const attenteRespAppro = computed(() => c.value?.etat === 'EN_ATTENTE_FINANCE' && !!c.value?.workflow?.avisCourant)
 
 // Saisie d'une pro-forma
 const saisie = ref(null)
@@ -152,7 +155,8 @@ async function leverArbitrageDg() {
     <PageHeader :titre="`Consultation ${c.reference}`" retour="/appro/consultations" retour-libelle="Consultations">
       <template #sous-titre>
         <p class="d-flex flex-wrap align-items-center gap-2">
-          <Statut type="consultation" :valeur="c.etat" />
+          <span v-if="attenteRespAppro" class="status wait">En attente d'arbitrage Resp. Appro</span>
+          <Statut v-else type="consultation" :valeur="c.etat" />
           {{ c.objet }} — {{ c.uniteImputation }}, exercice {{ c.exercice }} · {{ c.mode === 'GLOBAL' ? 'Global' : 'Allotissement' }} · ouverte par {{ c.acheteur }} le {{ dateFr(c.dateCreation) }}
         </p>
       </template>
@@ -162,8 +166,14 @@ async function leverArbitrageDg() {
       <button v-if="c.exigerArbitrageDg && estDg && ['OUVERTE', 'COMPAREE', 'EN_ATTENTE_FINANCE'].includes(c.etat)" type="button" class="btn btn-light" @click="levee = { motif: '', erreur: '', envoi: false }">
         Lever l'arbitrage DG
       </button>
+      <RouterLink :to="`/appro/consultations/${c.id}/comparateur`" class="btn" :class="actionAttendue ? 'btn-primary' : 'btn-light'"><Icon name="scale" /> Comparateur</RouterLink>
       <button v-if="modifiable" type="button" class="btn btn-primary" @click="ouvrirSaisie"><Icon name="plus" /> Saisir une pro-forma</button>
     </PageHeader>
+
+    <div v-if="actionAttendue" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <span>Une action vous attend sur cette consultation (dérogation, transmission Finance, avis ou arbitrage).</span>
+      <RouterLink :to="`/appro/consultations/${c.id}/comparateur`" class="btn btn-sm btn-primary">Ouvrir le comparateur</RouterLink>
+    </div>
 
     <div v-if="c.exigerArbitrageDg" class="alert alert-info">
       <b>Arbitrage DG obligatoire (objet de l'achat) :</b> cette consultation devra être arbitrée par la Direction générale quel que soit son montant (RG-CON-10).
