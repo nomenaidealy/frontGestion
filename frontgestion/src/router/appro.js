@@ -20,6 +20,7 @@ export function approRoutes(v) {
     { path: '/appro/consultations', name: 'appro-consultations', component: v('appro/consultations/ConsultationsListe'), meta: { droit: 'appro.consultations.consulter' } },
     { path: '/appro/consultations/:id(\\d+)', name: 'appro-consultation-fiche', component: v('appro/consultations/ConsultationFiche'), props: true, meta: { droit: 'appro.consultations.consulter' } },
     { path: '/appro/consultations/:id(\\d+)/comparateur', name: 'appro-consultation-comparateur', component: v('appro/consultations/ComparateurConsultation'), props: true, meta: { droit: 'appro.consultations.consulter' } },
+    { path: '/appro/paiements', name: 'appro-paiements', component: v('appro/paiements/PaiementsListe'), meta: { droit: 'appro.paiements.consulter' } },
 
     // === P4 : Commandes, Réceptions & Retours ===
     { path: '/appro/commandes', name: 'appro-commandes', component: v('appro/commandes/CommandesListe'), meta: { droit: 'appro.commandes.consulter' } },
@@ -31,8 +32,12 @@ export function approRoutes(v) {
     { path: '/appro/retours', name: 'appro-retours', component: v('appro/retours/RetoursListe'), meta: { droit: 'appro.retours.consulter' } },
     { path: '/appro/retours/nouveau', name: 'appro-retour-nouveau', component: v('appro/retours/RetourForm'), meta: { droit: 'appro.retours.gerer' } },
     { path: '/appro/retours/:id(\\d+)', name: 'appro-retour-fiche', component: v('appro/retours/RetourFiche'), props: true, meta: { droit: 'appro.retours.consulter' } },
+    { path: '/appro/reclamations', name: 'appro-reclamations', component: v('appro/retours/ReclamationsListe'), meta: { droit: 'appro.reclamations.consulter' } },
 
     // === P5 : Stocks, Factures & Avoirs ===
+    { path: '/appro/factures', name: 'appro-factures', component: v('appro/factures/FacturesListe'), meta: { droit: 'appro.factures.consulter' } },
+    { path: '/appro/factures/:id(\\d+)', name: 'appro-facture-fiche', component: v('appro/factures/FactureFiche'), props: true, meta: { droit: 'appro.factures.consulter' } },
+    { path: '/appro/avoirs', name: 'appro-avoirs', component: v('appro/factures/AvoirsListe'), meta: { droit: 'appro.avoirs.consulter' } },
     { path: '/appro/stocks', name: 'appro-stocks', component: v('appro/stocks/StockEtat'), meta: { droit: 'appro.stocks.consulter' } },
   ]
 }

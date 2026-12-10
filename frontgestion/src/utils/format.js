@@ -106,9 +106,10 @@ export const ETATS = {
     APPLIQUE: ['Appliqué', 'ok'], REFUSE: ['Refusé', 'ko'],
   },
   reception: { BROUILLON: ['Brouillon', ''], CONTROLE_QUALITE: ['Contrôle qualité', 'wait'], VALIDEE: ['Validée', 'ok'], ANNULEE: ['Annulée', 'ko'] },
-  retour: { BROUILLON: ['Brouillon', ''], VALIDE: ['Validé', 'info'], AVOIR_RECU: ['Avoir reçu', 'ok'], REMPLACE: ['Remplacé', 'ok'] },
   reclamation: { OUVERTE: ['Ouverte', 'wait'], EN_COURS: ['En cours', 'info'], CLOTUREE: ['Clôturée', 'ok'] },
+  retour: { BROUILLON: ['Brouillon', ''], VALIDE: ['Validé', 'info'], AVOIR_RECU: ['Avoir reçu', 'ok'], REMPLACE: ['Remplacé', 'ok'] },
   avoir: { NON_IMPUTE: ['Non imputé', 'wait'], PARTIELLEMENT_IMPUTE: ['Partiellement imputé', 'info'], IMPUTE: ['Imputé', 'ok'], ANNULE: ['Annulé', 'ko'] },
+  litige: { OUVERT: ['Ouvert', 'ko'], RESOLU_AVOIR: ['Résolu par avoir', 'ok'], DEBLOQUE_EXCEPTION: ['Exception', 'wait'], ANNULE: ['Annulé', ''] },
   facture: {
     SAISIE: ['Saisie', 'info'], BLOQUEE_LITIGE: ['Bloquée litige', 'ko'], VALIDEE_A_PAYER: ['Validée à payer', 'brand'],
     PARTIELLEMENT_PAYEE: ['Partiellement payée', 'wait'], SOLDEE: ['Soldée', 'ok'], ANNULEE: ['Annulée', ''],

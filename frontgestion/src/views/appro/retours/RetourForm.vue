@@ -29,7 +29,7 @@ async function charger() {
   const idReception = Number(route.query.idReception)
   if (!idReception) { erreur.value = 'Ouvrez la saisie depuis la fiche de la réception (bouton « Bon de retour »).'; return }
   try {
-    const r = await receptionsApi.lire(idReception)
+    const r = await receptionsApi.lireFiche(idReception)
     rec.value = r
     form.value = {
       suite: 'AVOIR', motif: '', dateRetour: aujourdhui(), idReclamation: null,
@@ -59,8 +59,8 @@ async function enregistrer() {
       idReception: rec.value.id, idReclamation: f.idReclamation, suite: f.suite, motif: f.motif.trim(), dateRetour: f.dateRetour || null,
       lignes: lignesRetournees.value.map((l) => ({ idReceptionLigne: l.idReceptionLigne, quantite: Number(l.quantite) })),
     })
-    toast.ok(`Bon de retour ${r.reference} créé`)
-    router.push(`/appro/retours/${r.id}`)
+    toast.ok(`Bon de retour ${r.entete.reference} créé`)
+    router.push(`/appro/retours/${r.entete.id}`)
   } catch (e) { erreurEnvoi.value = e.message } finally { envoi.value = false }
 }
 </script>

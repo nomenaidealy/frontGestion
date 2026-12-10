@@ -21,7 +21,7 @@ const erreur = ref('')
 const envoi = ref(false)
 
 async function charger() {
-  try { r.value = await receptionsApi.lire(props.id); erreur.value = '' } catch (e) { erreur.value = e.message }
+  try { r.value = await receptionsApi.lireFiche(props.id); erreur.value = '' } catch (e) { erreur.value = e.message }
 }
 watch(() => props.id, charger)
 onMounted(charger)
@@ -40,7 +40,7 @@ function echec(e) {
 async function soumettre() {
   envoi.value = true
   try {
-    await receptionsApi.soumettreControle(r.value.id)
+    await receptionsApi.soumettreControle(r.value.id, r.value.version)
     toast.ok('Réception transmise au contrôle qualité')
     await charger()
   } catch (e) { echec(e) } finally { envoi.value = false }
@@ -63,7 +63,7 @@ async function annuler() {
   if (!a.motif.trim()) { a.erreur = 'Le motif est obligatoire.'; return }
   a.envoi = true
   try {
-    await receptionsApi.annuler(r.value.id, a.motif.trim())
+    await receptionsApi.annuler(r.value.id, r.value.version, a.motif.trim())
     toast.ok('Réception annulée')
     annul.value = null
     charger()

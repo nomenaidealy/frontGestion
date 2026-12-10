@@ -4,7 +4,7 @@
 // Modification : /appro/receptions/:id/modifier (magasinier en brouillon, contrôleur qualité pour la ventilation).
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { receptionsApi } from '@/api/appro/receptions'
+import { aplatir, receptionsApi } from '@/api/appro/receptions'
 import { qte } from '@/api/appro/stocks'
 import { useToast } from '@/composables/useToast'
 import { aujourdhui } from '@/utils/format'
@@ -21,7 +21,6 @@ const toast = useToast()
 const edition = computed(() => props.id !== null && props.id !== undefined)
 const entete = ref(null)   // { idBc, refBc, etatBc, fournisseur, depot, plafondSurplusPct, reference?, etat? }
 const form = ref(null)     // { numBl, dateReception, autoriserSurplus, motifSurplus, lignes[] }
-const fichier = ref(null)
 const erreur = ref('')
 const erreurEnvoi = ref('')
 const envoi = ref(false)
@@ -52,7 +51,7 @@ async function charger() {
   form.value = null
   try {
     if (edition.value) {
-      const f = await receptionsApi.lire(props.id)
+      const f = await receptionsApi.lireFiche(props.id)
       if (!f.actions?.peutModifier) { erreur.value = `La réception ${f.reference} n'est plus modifiable (${f.etat}).`; return }
       entete.value = { ...f }
       form.value = {
@@ -94,6 +93,7 @@ async function enregistrer() {
   if (f.autoriserSurplus && !f.motifSurplus.trim()) { erreurEnvoi.value = 'Le motif du surplus est obligatoire.'; return }
   const corps = {
     idBc: entete.value.idBc,
+    idDepot: entete.value.idDepot ?? null,
     numBl: f.numBl.trim(),
     dateReception: f.dateReception || null,
     autoriserSurplus: f.autoriserSurplus,
@@ -109,9 +109,9 @@ async function enregistrer() {
   }
   envoi.value = true
   try {
-    const r = edition.value
-      ? await receptionsApi.modifier(props.id, corps, fichier.value)
-      : await receptionsApi.creer(corps, fichier.value)
+    const r = aplatir(edition.value
+      ? await receptionsApi.modifier(props.id, corps, form.value.version)
+      : await receptionsApi.creer(corps))
     toast.ok(edition.value ? `Réception ${r.reference} modifiée` : `Réception ${r.reference} enregistrée`)
     router.push(`/appro/receptions/${r.id}`)
   } catch (e) {
@@ -145,11 +145,6 @@ const retour = computed(() => (edition.value ? `/appro/receptions/${props.id}` :
         <div class="form-grid">
           <div><label class="form-label" for="bl">N° de BL fournisseur</label><input id="bl" v-model="form.numBl" class="form-control"></div>
           <div><label class="form-label" for="dr">Date de réception</label><input id="dr" v-model="form.dateReception" type="date" class="form-control"></div>
-          <div class="full">
-            <label class="form-label" for="pj">BL scanné (facultatif)</label>
-            <input id="pj" type="file" accept="application/pdf,image/*" class="form-control" @change="(e) => (fichier = e.target.files[0] || null)">
-            <div v-if="edition && entete.idDocumentBl" class="form-text">Un BL est déjà joint : un nouveau fichier le remplace.</div>
-          </div>
           <div class="full">
             <div class="form-check">
               <input id="surplus" v-model="form.autoriserSurplus" type="checkbox" class="form-check-input">
