@@ -52,7 +52,7 @@ onMounted(charger)
         <tbody>
           <tr v-for="r in res.content" :key="r.id" class="cliquable" @click="router.push(`/appro/receptions/${r.id}`)">
             <td><RouterLink :to="`/appro/receptions/${r.id}`" class="cell-main text-decoration-none nowrap" @click.stop>{{ r.reference }}</RouterLink><span class="cell-sub">{{ r.depot }}</span></td>
-            <td><RouterLink :to="`/appro/commandes/${r.idBc}`" class="nowrap" @click.stop>{{ r.refBc }}</RouterLink></td>
+            <td><RouterLink :to="`/appro/commandes/${r.idBc}`" class="nowrap" @click.stop>{{ r.referenceBc }}</RouterLink></td>
             <td>{{ r.fournisseur }}</td>
             <td>{{ r.numBl }}</td>
             <td class="nowrap">{{ dateFr(r.dateReception) }}</td>

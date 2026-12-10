@@ -2,6 +2,7 @@
 // Saisie / modification d'une réception (P4, RG-REC-01..07).
 // Création : /appro/receptions/nouvelle?idBc=… (préremplie par preparation(idBc)).
 // Modification : /appro/receptions/:id/modifier (magasinier en brouillon, contrôleur qualité pour la ventilation).
+// La traçabilité, le reliquat et le plafond de surplus viennent toujours de preparation(idBc).
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { receptionsApi } from '@/api/appro/receptions'
@@ -19,30 +20,24 @@ const router = useRouter()
 const toast = useToast()
 
 const edition = computed(() => props.id !== null && props.id !== undefined)
-const entete = ref(null)   // { idBc, refBc, etatBc, fournisseur, depot, plafondSurplusPct, reference?, etat? }
+const entete = ref(null)   // préparation du BC (+ référence/état/version de la réception en modification)
 const form = ref(null)     // { numBl, dateReception, autoriserSurplus, motifSurplus, lignes[] }
-const fichier = ref(null)
 const erreur = ref('')
 const erreurEnvoi = ref('')
 const envoi = ref(false)
 
 const n = (v) => (v === null || v === undefined || v === '' ? 0 : Number(v))
 
-function ligneDepuisPreparation(l) {
-  const reliquat = n(l.reliquat)
+function ligne(p, saisie = null) {
+  const reliquat = n(p.reliquat)
   return {
-    idBcLigne: l.idBcLigne, article: l.article, sku: l.sku, unite: l.unite, categorie: l.categorie, tracabilite: l.tracabilite || 'AUCUN',
-    qteCommandee: n(l.qteCommandee), reliquat,
-    qteBl: reliquat, qteRecue: reliquat, qteAcceptee: reliquat, qteRefusee: 0,
-    numeroLot: '', dateExpiration: '', numerosSerie: '', motifRefus: '',
-  }
-}
-function ligneDepuisFiche(l) {
-  return {
-    idBcLigne: l.idBcLigne, article: l.article, sku: l.sku, unite: l.unite, categorie: l.categorie, tracabilite: l.tracabilite || 'AUCUN',
-    qteCommandee: n(l.qteCommandee), reliquat: n(l.reliquatBc),
-    qteBl: n(l.qteBl), qteRecue: n(l.qteRecue), qteAcceptee: n(l.qteAcceptee), qteRefusee: n(l.qteRefusee),
-    numeroLot: l.numeroLot || '', dateExpiration: l.dateExpiration || '', numerosSerie: l.numerosSerie || '', motifRefus: l.motifRefus || '',
+    idBcLigne: p.idBcLigne, article: p.article, sku: p.sku, unite: p.unite, categorie: p.categorie, tracabilite: p.tracabilite || 'AUCUN',
+    qteCommandee: n(p.qteCommandee), reliquat,
+    qteBl: saisie ? n(saisie.qteBl) : reliquat,
+    qteRecue: saisie ? n(saisie.qteRecue) : reliquat,
+    qteAcceptee: saisie ? n(saisie.qteAcceptee) : reliquat,
+    qteRefusee: saisie ? n(saisie.qteRefusee) : 0,
+    numeroLot: saisie?.numeroLot || '', dateExpiration: saisie?.dateExpiration || '', numerosSerie: '', motifRefus: saisie?.motifRefus || '',
   }
 }
 
@@ -53,21 +48,27 @@ async function charger() {
   try {
     if (edition.value) {
       const f = await receptionsApi.lire(props.id)
-      if (!f.actions?.peutModifier) { erreur.value = `La réception ${f.reference} n'est plus modifiable (${f.etat}).`; return }
-      entete.value = { ...f }
+      if (!f.actions?.peutModifier) { erreur.value = `La réception ${f.entete.reference} n'est plus modifiable.`; return }
+      // Préparation facultative ici : sans elle, pas de traçabilité ni de plafond de surplus affichés
+      let p = null
+      try { p = await receptionsApi.preparation(f.entete.idBc) } catch { /* BC hors préparation */ }
+      const parLigne = Object.fromEntries((p?.lignes || []).map((l) => [l.idBcLigne, l]))
+      entete.value = {
+        idBc: f.entete.idBc, referenceBc: f.entete.referenceBc, fournisseur: f.entete.fournisseur, depot: f.entete.depot,
+        idDepot: p?.idDepot ?? null, etatBc: p?.etatBc ?? null, plafondSurplusPct: p?.plafondSurplusPct ?? 0,
+        reference: f.entete.reference, etat: f.entete.etat, version: f.entete.version,
+      }
       form.value = {
-        version: f.version, numBl: f.numBl, dateReception: f.dateReception, autoriserSurplus: !!f.autoriserSurplus, motifSurplus: f.motifSurplus || '',
-        lignes: f.lignes.map(ligneDepuisFiche),
+        numBl: f.entete.numBl, dateReception: f.entete.dateReception, autoriserSurplus: !!f.entete.autoriserSurplus, motifSurplus: f.motifSurplus || '',
+        // Les lignes déjà saisies, complétées par la préparation (traçabilité, reliquat)
+        lignes: f.lignes.map((s) => ligne(parLigne[s.idBcLigne] || { ...s, reliquat: n(s.qteCommandee) - n(s.qteAccepteeCumulee) }, s)),
       }
     } else {
       const idBc = Number(route.query.idBc)
       if (!idBc) { erreur.value = 'Ouvrez la saisie depuis la fiche du bon de commande (bouton « Réceptionner »).'; return }
       const p = await receptionsApi.preparation(idBc)
       entete.value = { ...p }
-      form.value = {
-        numBl: '', dateReception: aujourdhui(), autoriserSurplus: false, motifSurplus: '',
-        lignes: p.lignes.map(ligneDepuisPreparation),
-      }
+      form.value = { numBl: '', dateReception: aujourdhui(), autoriserSurplus: false, motifSurplus: '', lignes: p.lignes.map((l) => ligne(l)) }
     }
   } catch (e) { erreur.value = e.message }
 }
@@ -94,6 +95,7 @@ async function enregistrer() {
   if (f.autoriserSurplus && !f.motifSurplus.trim()) { erreurEnvoi.value = 'Le motif du surplus est obligatoire.'; return }
   const corps = {
     idBc: entete.value.idBc,
+    idDepot: entete.value.idDepot,
     numBl: f.numBl.trim(),
     dateReception: f.dateReception || null,
     autoriserSurplus: f.autoriserSurplus,
@@ -110,10 +112,10 @@ async function enregistrer() {
   envoi.value = true
   try {
     const r = edition.value
-      ? await receptionsApi.modifier(props.id, corps, fichier.value)
-      : await receptionsApi.creer(corps, fichier.value)
-    toast.ok(edition.value ? `Réception ${r.reference} modifiée` : `Réception ${r.reference} enregistrée`)
-    router.push(`/appro/receptions/${r.id}`)
+      ? await receptionsApi.modifier(props.id, entete.value.version, corps)
+      : await receptionsApi.creer(corps)
+    toast.ok(edition.value ? `Réception ${r.entete.reference} modifiée` : `Réception ${r.entete.reference} enregistrée`)
+    router.push(`/appro/receptions/${r.entete.id}`)
   } catch (e) {
     erreurEnvoi.value = e.message
     if (e.status === 409 && edition.value) charger()
@@ -131,7 +133,7 @@ const retour = computed(() => (edition.value ? `/appro/receptions/${props.id}` :
       <template #sous-titre>
         <p class="d-flex flex-wrap align-items-center gap-2">
           <Statut v-if="edition" type="reception" :valeur="entete.etat" />
-          <span>BC <b>{{ entete.refBc }}</b> · {{ entete.fournisseur }} · dépôt {{ entete.depot }}</span>
+          <span>BC <b>{{ entete.referenceBc }}</b> · {{ entete.fournisseur }} · dépôt {{ entete.depot }}</span>
           <Statut v-if="entete.etatBc" type="bc" :valeur="entete.etatBc" />
         </p>
       </template>
@@ -145,11 +147,6 @@ const retour = computed(() => (edition.value ? `/appro/receptions/${props.id}` :
         <div class="form-grid">
           <div><label class="form-label" for="bl">N° de BL fournisseur</label><input id="bl" v-model="form.numBl" class="form-control"></div>
           <div><label class="form-label" for="dr">Date de réception</label><input id="dr" v-model="form.dateReception" type="date" class="form-control"></div>
-          <div class="full">
-            <label class="form-label" for="pj">BL scanné (facultatif)</label>
-            <input id="pj" type="file" accept="application/pdf,image/*" class="form-control" @change="(e) => (fichier = e.target.files[0] || null)">
-            <div v-if="edition && entete.idDocumentBl" class="form-text">Un BL est déjà joint : un nouveau fichier le remplace.</div>
-          </div>
           <div class="full">
             <div class="form-check">
               <input id="surplus" v-model="form.autoriserSurplus" type="checkbox" class="form-check-input">
