@@ -1,0 +1,215 @@
+<script setup>
+// Saisie / modification d'une réception (P4, RG-REC-01..07).
+// Création : /appro/receptions/nouvelle?idBc=… (préremplie par preparation(idBc)).
+// Modification : /appro/receptions/:id/modifier (magasinier en brouillon, contrôleur qualité pour la ventilation).
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { receptionsApi } from '@/api/appro/receptions'
+import { qte } from '@/api/appro/stocks'
+import { useToast } from '@/composables/useToast'
+import { aujourdhui } from '@/utils/format'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import Statut from '@/components/ui/Statut.vue'
+import Chargement from '@/components/ui/Chargement.vue'
+import Vide from '@/components/ui/Vide.vue'
+
+const props = defineProps({ id: { type: [String, Number], default: null } })
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+
+const edition = computed(() => props.id !== null && props.id !== undefined)
+const entete = ref(null)   // { idBc, refBc, etatBc, fournisseur, depot, plafondSurplusPct, reference?, etat? }
+const form = ref(null)     // { numBl, dateReception, autoriserSurplus, motifSurplus, lignes[] }
+const fichier = ref(null)
+const erreur = ref('')
+const erreurEnvoi = ref('')
+const envoi = ref(false)
+
+const n = (v) => (v === null || v === undefined || v === '' ? 0 : Number(v))
+
+function ligneDepuisPreparation(l) {
+  const reliquat = n(l.reliquat)
+  return {
+    idBcLigne: l.idBcLigne, article: l.article, sku: l.sku, unite: l.unite, categorie: l.categorie, tracabilite: l.tracabilite || 'AUCUN',
+    qteCommandee: n(l.qteCommandee), reliquat,
+    qteBl: reliquat, qteRecue: reliquat, qteAcceptee: reliquat, qteRefusee: 0,
+    numeroLot: '', dateExpiration: '', numerosSerie: '', motifRefus: '',
+  }
+}
+function ligneDepuisFiche(l) {
+  return {
+    idBcLigne: l.idBcLigne, article: l.article, sku: l.sku, unite: l.unite, categorie: l.categorie, tracabilite: l.tracabilite || 'AUCUN',
+    qteCommandee: n(l.qteCommandee), reliquat: n(l.reliquatBc),
+    qteBl: n(l.qteBl), qteRecue: n(l.qteRecue), qteAcceptee: n(l.qteAcceptee), qteRefusee: n(l.qteRefusee),
+    numeroLot: l.numeroLot || '', dateExpiration: l.dateExpiration || '', numerosSerie: l.numerosSerie || '', motifRefus: l.motifRefus || '',
+  }
+}
+
+async function charger() {
+  erreur.value = ''
+  entete.value = null
+  form.value = null
+  try {
+    if (edition.value) {
+      const f = await receptionsApi.lire(props.id)
+      if (!f.actions?.peutModifier) { erreur.value = `La réception ${f.reference} n'est plus modifiable (${f.etat}).`; return }
+      entete.value = { ...f }
+      form.value = {
+        version: f.version, numBl: f.numBl, dateReception: f.dateReception, autoriserSurplus: !!f.autoriserSurplus, motifSurplus: f.motifSurplus || '',
+        lignes: f.lignes.map(ligneDepuisFiche),
+      }
+    } else {
+      const idBc = Number(route.query.idBc)
+      if (!idBc) { erreur.value = 'Ouvrez la saisie depuis la fiche du bon de commande (bouton « Réceptionner »).'; return }
+      const p = await receptionsApi.preparation(idBc)
+      entete.value = { ...p }
+      form.value = {
+        numBl: '', dateReception: aujourdhui(), autoriserSurplus: false, motifSurplus: '',
+        lignes: p.lignes.map(ligneDepuisPreparation),
+      }
+    }
+  } catch (e) { erreur.value = e.message }
+}
+watch(() => [props.id, route.query.idBc], charger)
+onMounted(charger)
+
+// Ventilation : accepté = reçu − refusé (modifiable ensuite par le contrôleur qualité)
+function majRecue(l) { l.qteAcceptee = Math.max(0, n(l.qteRecue) - n(l.qteRefusee)) }
+function majRefusee(l) { l.qteAcceptee = Math.max(0, n(l.qteRecue) - n(l.qteRefusee)) }
+function majAcceptee(l) { l.qteRefusee = Math.max(0, n(l.qteRecue) - n(l.qteAcceptee)) }
+
+const plafond = (l) => l.reliquat + (form.value?.autoriserSurplus ? (l.qteCommandee * n(entete.value?.plafondSurplusPct)) / 100 : 0)
+const incoherente = (l) => Math.abs(n(l.qteAcceptee) + n(l.qteRefusee) - n(l.qteRecue)) > 1e-9
+const depassePlafond = (l) => n(l.qteAcceptee) > plafond(l) + 1e-9
+const surplusSaisi = computed(() => form.value?.lignes.some((l) => n(l.qteAcceptee) > l.reliquat + 1e-9))
+const lignesSaisies = computed(() => (form.value?.lignes || []).filter((l) => n(l.qteBl) > 0 || n(l.qteRecue) > 0))
+
+async function enregistrer() {
+  erreurEnvoi.value = ''
+  const f = form.value
+  if (!f.numBl.trim()) { erreurEnvoi.value = 'Le numéro de BL est obligatoire.'; return }
+  if (!lignesSaisies.value.length) { erreurEnvoi.value = 'Saisissez au moins une ligne reçue.'; return }
+  if (lignesSaisies.value.some(incoherente)) { erreurEnvoi.value = 'Sur chaque ligne, reçu = accepté + refusé.'; return }
+  if (f.autoriserSurplus && !f.motifSurplus.trim()) { erreurEnvoi.value = 'Le motif du surplus est obligatoire.'; return }
+  const corps = {
+    idBc: entete.value.idBc,
+    numBl: f.numBl.trim(),
+    dateReception: f.dateReception || null,
+    autoriserSurplus: f.autoriserSurplus,
+    motifSurplus: f.autoriserSurplus ? f.motifSurplus.trim() : null,
+    lignes: lignesSaisies.value.map((l) => ({
+      idBcLigne: l.idBcLigne,
+      qteBl: n(l.qteBl), qteRecue: n(l.qteRecue), qteAcceptee: n(l.qteAcceptee), qteRefusee: n(l.qteRefusee),
+      numeroLot: l.tracabilite === 'LOT' ? (l.numeroLot.trim() || null) : null,
+      dateExpiration: l.tracabilite === 'LOT' ? (l.dateExpiration || null) : null,
+      numerosSerie: l.tracabilite === 'SERIE' ? (l.numerosSerie.trim() || null) : null,
+      motifRefus: n(l.qteRefusee) > 0 ? (l.motifRefus.trim() || null) : null,
+    })),
+  }
+  envoi.value = true
+  try {
+    const r = edition.value
+      ? await receptionsApi.modifier(props.id, corps, fichier.value)
+      : await receptionsApi.creer(corps, fichier.value)
+    toast.ok(edition.value ? `Réception ${r.reference} modifiée` : `Réception ${r.reference} enregistrée`)
+    router.push(`/appro/receptions/${r.id}`)
+  } catch (e) {
+    erreurEnvoi.value = e.message
+    if (e.status === 409 && edition.value) charger()
+  } finally { envoi.value = false }
+}
+
+const retour = computed(() => (edition.value ? `/appro/receptions/${props.id}` : entete.value?.idBc ? `/appro/commandes/${entete.value.idBc}` : '/appro/receptions'))
+</script>
+
+<template>
+  <div v-if="erreur" class="alert alert-danger">{{ erreur }}</div>
+  <Chargement v-else-if="!form" />
+  <template v-else>
+    <PageHeader :titre="edition ? `Modifier la réception ${entete.reference}` : 'Nouvelle réception'" :retour="retour" :retour-libelle="edition ? 'Fiche réception' : 'Bon de commande'">
+      <template #sous-titre>
+        <p class="d-flex flex-wrap align-items-center gap-2">
+          <Statut v-if="edition" type="reception" :valeur="entete.etat" />
+          <span>BC <b>{{ entete.refBc }}</b> · {{ entete.fournisseur }} · dépôt {{ entete.depot }}</span>
+          <Statut v-if="entete.etatBc" type="bc" :valeur="entete.etatBc" />
+        </p>
+      </template>
+    </PageHeader>
+
+    <div v-if="erreurEnvoi" class="alert alert-danger">{{ erreurEnvoi }}</div>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Bon de livraison</h2></div>
+      <div class="panel-body">
+        <div class="form-grid">
+          <div><label class="form-label" for="bl">N° de BL fournisseur</label><input id="bl" v-model="form.numBl" class="form-control"></div>
+          <div><label class="form-label" for="dr">Date de réception</label><input id="dr" v-model="form.dateReception" type="date" class="form-control"></div>
+          <div class="full">
+            <label class="form-label" for="pj">BL scanné (facultatif)</label>
+            <input id="pj" type="file" accept="application/pdf,image/*" class="form-control" @change="(e) => (fichier = e.target.files[0] || null)">
+            <div v-if="edition && entete.idDocumentBl" class="form-text">Un BL est déjà joint : un nouveau fichier le remplace.</div>
+          </div>
+          <div class="full">
+            <div class="form-check">
+              <input id="surplus" v-model="form.autoriserSurplus" type="checkbox" class="form-check-input">
+              <label for="surplus" class="form-check-label">Autoriser le surplus (au plus +{{ qte(entete.plafondSurplusPct) }} % de la quantité commandée, augmente l'engagement)</label>
+            </div>
+          </div>
+          <div v-if="form.autoriserSurplus" class="full">
+            <label class="form-label" for="ms">Motif du surplus (obligatoire)</label>
+            <textarea id="ms" v-model="form.motifSurplus" rows="2" class="form-control"></textarea>
+          </div>
+        </div>
+        <div v-if="surplusSaisi && !form.autoriserSurplus" class="alert alert-warning mt-2 mb-0">
+          Une quantité acceptée dépasse le reliquat : cochez « Autoriser le surplus » avec un motif, sinon la réception sera refusée.
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:18px">
+      <div class="panel-head"><div><h2>Lignes reçues</h2><p>Reçu = accepté + refusé. Le refusé part en quarantaine (sans valeur) ; laissez une ligne à 0 si rien n'a été livré.</p></div></div>
+      <Vide v-if="!form.lignes.length" titre="Aucune ligne à réceptionner" texte="Toutes les lignes de ce bon de commande ont déjà été reçues." />
+      <div v-else class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr><th>Article</th><th class="num">Reliquat</th><th style="width:100px">Qté BL</th><th style="width:100px">Reçue</th><th style="width:100px">Acceptée</th><th style="width:100px">Refusée</th><th>Motif refus / traçabilité</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="l in form.lignes" :key="l.idBcLigne">
+              <td>
+                <span class="cell-main">{{ l.article }}</span>
+                <span class="cell-sub">{{ l.sku }} · commandé {{ qte(l.qteCommandee) }} {{ l.unite }}</span>
+                <span v-if="n(l.qteBl) > n(l.qteRecue)" class="status wait mt-2">Manquant {{ qte(n(l.qteBl) - n(l.qteRecue)) }}</span>
+              </td>
+              <td class="num">{{ qte(l.reliquat) }} {{ l.unite }}</td>
+              <td><input v-model.number="l.qteBl" type="number" min="0" step="any" class="form-control form-control-sm" :aria-label="`Quantité BL ${l.article}`"></td>
+              <td><input v-model.number="l.qteRecue" type="number" min="0" step="any" class="form-control form-control-sm" :aria-label="`Quantité reçue ${l.article}`" @input="majRecue(l)"></td>
+              <td>
+                <input v-model.number="l.qteAcceptee" type="number" min="0" step="any" class="form-control form-control-sm" :class="{ 'is-invalid': depassePlafond(l) || incoherente(l) }"
+                       :aria-label="`Quantité acceptée ${l.article}`" @input="majAcceptee(l)">
+                <div v-if="depassePlafond(l)" class="invalid-feedback">Max {{ qte(plafond(l)) }}</div>
+              </td>
+              <td><input v-model.number="l.qteRefusee" type="number" min="0" step="any" class="form-control form-control-sm" :aria-label="`Quantité refusée ${l.article}`" @input="majRefusee(l)"></td>
+              <td>
+                <input v-if="n(l.qteRefusee) > 0" v-model="l.motifRefus" class="form-control form-control-sm" placeholder="Motif du refus" :aria-label="`Motif refus ${l.article}`">
+                <div v-if="l.tracabilite === 'LOT'" class="d-flex gap-1 mt-2">
+                  <input v-model="l.numeroLot" class="form-control form-control-sm" placeholder="N° de lot" :aria-label="`Lot ${l.article}`">
+                  <input v-model="l.dateExpiration" type="date" class="form-control form-control-sm" :aria-label="`Expiration ${l.article}`" title="Date d'expiration">
+                </div>
+                <textarea v-else-if="l.tracabilite === 'SERIE'" v-model="l.numerosSerie" rows="2" class="form-control form-control-sm mt-2"
+                          placeholder="N° de série séparés par des virgules ou des espaces" :aria-label="`Numéros de série ${l.article}`"></textarea>
+                <span v-if="l.tracabilite === 'AUCUN' && !(n(l.qteRefusee) > 0)" class="muted small">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="form-actions">
+      <RouterLink :to="retour" class="btn btn-light">Annuler</RouterLink>
+      <button type="button" class="btn btn-primary" :disabled="envoi || !form.lignes.length" @click="enregistrer">{{ edition ? 'Enregistrer les modifications' : 'Enregistrer la réception' }}</button>
+    </div>
+  </template>
+</template>

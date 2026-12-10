@@ -24,6 +24,13 @@ export function approRoutes(v) {
     // === P4 : Commandes, Réceptions & Retours ===
     { path: '/appro/commandes', name: 'appro-commandes', component: v('appro/commandes/CommandesListe'), meta: { droit: 'appro.commandes.consulter' } },
     { path: '/appro/commandes/:id(\\d+)', name: 'appro-commande-fiche', component: v('appro/commandes/CommandeFiche'), props: true, meta: { droit: 'appro.commandes.consulter' } },
+    { path: '/appro/receptions', name: 'appro-receptions', component: v('appro/receptions/ReceptionsListe'), meta: { droit: 'appro.receptions.consulter' } },
+    { path: '/appro/receptions/nouvelle', name: 'appro-reception-nouvelle', component: v('appro/receptions/ReceptionForm'), meta: { droit: 'appro.receptions.saisir' } },
+    { path: '/appro/receptions/:id(\\d+)/modifier', name: 'appro-reception-modifier', component: v('appro/receptions/ReceptionForm'), props: true, meta: { droit: 'appro.receptions.consulter' } },
+    { path: '/appro/receptions/:id(\\d+)', name: 'appro-reception-fiche', component: v('appro/receptions/ReceptionFiche'), props: true, meta: { droit: 'appro.receptions.consulter' } },
+    { path: '/appro/retours', name: 'appro-retours', component: v('appro/retours/RetoursListe'), meta: { droit: 'appro.retours.consulter' } },
+    { path: '/appro/retours/nouveau', name: 'appro-retour-nouveau', component: v('appro/retours/RetourForm'), meta: { droit: 'appro.retours.gerer' } },
+    { path: '/appro/retours/:id(\\d+)', name: 'appro-retour-fiche', component: v('appro/retours/RetourFiche'), props: true, meta: { droit: 'appro.retours.consulter' } },
 
     // === P5 : Stocks, Factures & Avoirs ===
     { path: '/appro/stocks', name: 'appro-stocks', component: v('appro/stocks/StockEtat'), meta: { droit: 'appro.stocks.consulter' } },
