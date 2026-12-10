@@ -37,6 +37,16 @@ export const DROITS = {
 
   // ---------------------------------------------------------------- A3 — Bons de commande
   'appro.commandes.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  // Indicatifs : les boutons suivent les « actions » renvoyées par le back
+  'appro.commandes.valider': ['ResponsableAppro', 'DG'],
+  'appro.commandes.gerer': ['Acheteur', 'ResponsableAppro'],
+
+  // ---------------------------------------------------------------- A3 — Réceptions & retours
+  'appro.receptions.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.receptions.saisir': ['Magasinier', 'ResponsableAppro'],
+  'appro.receptions.controler': ['ControleurQualite', 'ResponsableAppro'],
+  'appro.retours.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.retours.gerer': ['Acheteur', 'ResponsableAppro', 'Magasinier'],
 
   // ---------------------------------------------------------------- A5 — Stocks
   'appro.stocks.consulter': ACTEURS_APPRO_ET_PILOTAGE,
