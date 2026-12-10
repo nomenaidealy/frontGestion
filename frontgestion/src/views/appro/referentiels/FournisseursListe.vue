@@ -203,7 +203,7 @@ async function enregistrerRib() {
             <tr v-for="r in modaleRib.ribs" :key="r.id">
               <td><span class="cell-main">{{ r.banque }}</span><span v-if="r.agence" class="cell-sub">{{ r.agence }}</span></td>
               <td>{{ r.titulaire }}</td>
-              <td class="nowrap"><code>{{ r.iban }}</code></td>
+              <td class="nowrap"><code>{{ r.iban }}</code><span v-if="r.ibanMasque" class="cell-sub">Numéro complet réservé à la Finance</span></td>
               <td class="nowrap small">{{ dateFr(r.dateDebut) }} → {{ r.dateFin ? dateFr(r.dateFin) : 'En cours' }}</td>
               <td><span class="status" :class="r.actif ? 'ok' : ''">{{ r.actif ? 'Actif' : 'Clôturé' }}</span></td>
               <td v-if="peutGererRibs" class="right">
