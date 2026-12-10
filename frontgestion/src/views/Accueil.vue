@@ -5,7 +5,8 @@ import { useAuth } from '@/composables/useAuth'
 import { reportingApi } from '@/api/reporting'
 import { besoinsApi } from '@/api/besoins'
 import { notificationsApi } from '@/api/notifications'
-import { dateFr, depuis, nombre } from '@/utils/format'
+import { approAccueilApi } from '@/api/appro/accueil'
+import { dateFr, depuis, nombre, ariary } from '@/utils/format'
 import Statut from '@/components/ui/Statut.vue'
 import Chargement from '@/components/ui/Chargement.vue'
 import Icon from '@/components/ui/Icon.vue'
@@ -16,6 +17,8 @@ const acc = ref(null)
 const kpi = ref(null)
 const aValider = ref([])
 const notifs = ref([])
+const compteursAppro = ref([]) // GET /api/appro/accueil/compteurs : déjà filtrés par acteur, non nuls
+const validationsAppro = ref([]) // GET /api/appro/accueil/validations : objets que l'utilisateur peut valider
 
 const moment = computed(() => {
   const h = new Date().getHours()
@@ -35,6 +38,7 @@ const aFaire = computed(() => {
     { n: acc.value.budgetsAValider, texte: 'proposition(s) de budget à valider', to: '/finance/budgets', icone: 'wallet' },
     { n: acc.value.grillesAValider, texte: 'grille salariale à valider', to: '/finance/grille', icone: 'list' },
     { n: acc.value.mesBesoinsEnCours, texte: 'de vos besoins sont en cours', to: { path: '/besoins', query: { vue: 'mes-demandes' } }, icone: 'list' },
+    ...compteursAppro.value.map((c) => ({ n: c.nombre, texte: c.texte, to: c.lien, icone: c.icone })),
   ]
   return l.filter((x) => x.n > 0)
 })
@@ -44,6 +48,8 @@ onMounted(async () => {
   const taches = [
     besoinsApi.lister({ vue: 'a-valider' }).then((l) => { aValider.value = l.slice(0, 5) }).catch(() => {}),
     notificationsApi.lister(false, 6).then((l) => { notifs.value = l }).catch(() => {}),
+    approAccueilApi.compteurs().then((l) => { compteursAppro.value = l }).catch(() => {}),
+    approAccueilApi.validations().then((l) => { validationsAppro.value = l }).catch(() => {}),
   ]
   if (a('RH', 'DG', 'Finance', 'ADMIN')) taches.push(reportingApi.tableauDeBord().then((t) => { kpi.value = t.chiffres }).catch(() => {}))
   await Promise.all(taches)
@@ -98,6 +104,26 @@ onMounted(async () => {
                   <td class="cell-main">{{ b.reference }}</td><td>{{ b.unite }}</td>
                   <td>{{ b.postes }} <span class="cell-sub">{{ b.effectif }} personne(s)</span></td>
                   <td>{{ dateFr(b.dateSouhaitee) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section v-if="validationsAppro.length" class="panel">
+          <div class="panel-head"><h2>Validations Approvisionnement</h2></div>
+          <div class="table-responsive">
+            <table class="table">
+              <thead><tr><th>À valider</th><th>Référence</th><th class="num">Montant</th><th>Depuis</th></tr></thead>
+              <tbody>
+                <tr v-for="v in validationsAppro" :key="v.lien" class="cliquable" @click="$router.push(v.lien)">
+                  <td>{{ v.libelleType }}</td>
+                  <td>
+                    <RouterLink :to="v.lien" class="cell-main text-decoration-none nowrap" @click.stop>{{ v.reference }}</RouterLink>
+                    <span v-if="v.detail" class="cell-sub">{{ v.detail }}</span>
+                  </td>
+                  <td class="num nowrap">{{ v.montant === null ? '—' : ariary(v.montant) }}</td>
+                  <td class="nowrap">{{ depuis(v.depuis) }}</td>
                 </tr>
               </tbody>
             </table>
