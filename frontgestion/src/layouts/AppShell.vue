@@ -86,6 +86,7 @@ const groupes = computed(() => [
     titre: 'Stocks',
     liens: [
       peut('appro.stocks.consulter') && { to: '/appro/stocks', icone: 'box', libelle: 'État des stocks' },
+      peut('appro.servicesAchetes.consulter') && { to: '/appro/services-achetes', icone: 'clipboard', libelle: 'Services achetés' },
       peut('appro.inventaires.consulter') && { to: '/appro/inventaires', icone: 'clipboard', libelle: 'Inventaires' },
       peut('appro.entrepots.consulter') && { to: '/appro/entrepots', icone: 'warehouse', libelle: 'Dépôts & Emplacements' },
     ],
@@ -101,7 +102,9 @@ const groupes = computed(() => [
   {
     titre: 'Référentiels achats',
     liens: [
-      peut('appro.articles.consulter') && { to: '/appro/articles', icone: 'tag', libelle: 'Articles & Unités' },
+      peut('appro.articles.consulter') && { to: '/appro/produits', icone: 'box', libelle: 'Produits & Unités' },
+      peut('appro.articles.consulter') && { to: '/appro/services', icone: 'tag', libelle: 'Services' },
+      peut('appro.articles.consulter') && { to: '/appro/catalogue-immobilisations', icone: 'building', libelle: 'Immobilisations' },
       peut('appro.fournisseurs.consulter') && { to: '/appro/fournisseurs', icone: 'building', libelle: 'Fournisseurs' },
       peut('appro.tarifs.consulter') && { to: '/appro/tarifs', icone: 'tag', libelle: 'Tarifs fournisseur' },
       peut('appro.politique.consulter') && { to: '/appro/politique', icone: 'settings', libelle: 'Politique & Seuils' },

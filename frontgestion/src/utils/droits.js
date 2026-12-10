@@ -60,6 +60,9 @@ export const DROITS = {
   // ---------------------------------------------------------------- A3 — Réceptions & retours
   'appro.receptions.consulter': SERVICE_APPRO_ET_DIRECTION,
   'appro.receptions.saisir': ['Magasinier', 'ResponsableAppro'],
+  // Ouvrir une réception (saisie, fiche) : le service Appro, ou le demandeur pour attester le service fait de sa DA
+  // (le back n'accepte du demandeur que ses propres lignes de service).
+  'appro.receptions.ouvrir': TOUS,
   'appro.receptions.controler': ['ControleurQualite', 'ResponsableAppro'],
   'appro.retours.consulter': SERVICE_APPRO_ET_DIRECTION,
 
@@ -74,6 +77,7 @@ export const DROITS = {
   'appro.retours.gerer': ['Magasinier', 'ControleurQualite', 'ResponsableAppro'],
 
   // ---------------------------------------------------------------- A5 — Stocks
+  'appro.servicesAchetes.consulter': APPRO_FINANCE_ET_DIRECTION,   // historique des services (pendant de l'état des stocks)
   'appro.stocks.consulter': APPRO_FINANCE_ET_DIRECTION,   // valorisation du stock
   'appro.stocks.repriseInitiale': ['ADMIN', 'ResponsableAppro'],
   'appro.inventaires.consulter': APPRO_FINANCE_ET_DIRECTION, // la Finance peut valider sous le seuil (§2.2)
@@ -81,7 +85,7 @@ export const DROITS = {
   'appro.stocks.mouvementManuel': ['Magasinier', 'ResponsableAppro'],   // transfert et mise au rebut motivés
 
   // ---------------------------------------------------------------- A0 — Référentiels
-  'appro.articles.consulter': SERVICE_APPRO_ET_DIRECTION,
+  'appro.articles.consulter': APPRO_FINANCE_ET_DIRECTION,   // la Finance consulte le catalogue (prix, TVA) sans le modifier
   'appro.articles.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Acheteur'],
   'appro.fournisseurs.consulter': APPRO_FINANCE_ET_DIRECTION, // la Finance seule saisit les RIB
   'appro.tarifs.consulter': SERVICE_APPRO_ET_DIRECTION,

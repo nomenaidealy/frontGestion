@@ -1,15 +1,37 @@
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { articlesApi } from '@/api/appro/referentiels'
 import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
-import { CATEGORIES_ARTICLE } from '@/utils/format'
+import { CATEGORIES_PRODUIT } from '@/utils/format'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import Vide from '@/components/ui/Vide.vue'
 import Chargement from '@/components/ui/Chargement.vue'
 import Pagination from '@/components/ui/Pagination.vue'
 import Modal from '@/components/ui/Modal.vue'
 import Icon from '@/components/ui/Icon.vue'
+
+// Une page par type d'article : PRODUIT (avec les unités et familles), SERVICE, IMMOBILISATION
+const props = defineProps({ type: { type: String, default: 'PRODUIT' } })
+const PAGES = {
+  PRODUIT: {
+    titre: 'Produits & unités', nouveau: 'Nouveau produit', element: 'Produit', vide: 'Aucun produit',
+    sousTitre: "Biens achetés (matières premières, fournitures, équipements, marchandises), avec leur unité de base et les conversions d'unités d'achat.",
+  },
+  SERVICE: {
+    titre: 'Services', nouveau: 'Nouveau service', element: 'Service', vide: 'Aucun service',
+    sousTitre: 'Prestations achetées (maintenance, transport, conseil…). Un service ne se stocke pas.',
+  },
+  IMMOBILISATION: {
+    titre: 'Immobilisations', nouveau: 'Nouvelle immobilisation', element: 'Immobilisation', vide: 'Aucune immobilisation',
+    sousTitre: 'Biens immobilisés achetés : chaque unité reçue crée une fiche d\'immobilisation.',
+  },
+}
+const page_ = computed(() => PAGES[props.type] || PAGES.PRODUIT)
+const estProduit = computed(() => props.type === 'PRODUIT')
+const estService = computed(() => props.type === 'SERVICE')
+// FIFO / CUMP ne concernent que les produits : un service ne se stocke pas, une immobilisation s'évalue à son coût d'acquisition
+const avecValorisation = computed(() => props.type === 'PRODUIT')
 
 const { peut } = useAuth()
 const toast = useToast()
@@ -33,7 +55,7 @@ const ajout = ref(null) // { type: 'famille'|'unite', code, libelle }
 async function charger() {
   res.value = null
   try {
-    res.value = await articlesApi.lister({ ...filtres, page: page.value, taille: 20 })
+    res.value = await articlesApi.lister({ ...filtres, typeArticle: props.type, page: page.value, taille: 20 })
     erreur.value = ''
   } catch (e) {
     erreur.value = e.message
@@ -47,6 +69,8 @@ let minuteur
 watch(() => [filtres.categorie, filtres.idFamille, filtres.actif], () => { page.value = 0; charger() })
 watch(() => filtres.q, () => { clearTimeout(minuteur); minuteur = setTimeout(() => { page.value = 0; charger() }, 300) })
 onMounted(() => { charger(); chargerReferentiels().catch((e) => { erreur.value = e.message }) })
+// Même composant pour les trois routes : on repart de zéro en changeant de type
+watch(() => props.type, () => { filtres.categorie = ''; edition.value = null; page.value = 0; charger() })
 
 function ouvrir(art = null) {
   erreurEdition.value = ''
@@ -56,19 +80,20 @@ function ouvrir(art = null) {
     ? { id: art.id, sku: art.sku, libelle: art.libelle, description: art.description, idFamille: art.idFamille, categorie: art.categorie,
         idUniteBase: art.idUniteBase, tauxTva: art.tauxTva, valorisation: art.valorisation, tracabilite: art.tracabilite,
         estStockable: art.estStockable, actif: art.actif, utilise: art.utilise }
-    : { sku: '', libelle: '', description: '', idFamille: null, categorie: 'FOURNITURE', idUniteBase: null, tauxTva: 20,
-        valorisation: 'CUMP', tracabilite: 'AUCUN', estStockable: true, actif: true }
+    : { sku: '', libelle: '', description: '', idFamille: null, categorie: estProduit.value ? 'FOURNITURE' : props.type,
+        idUniteBase: null, tauxTva: 20, valorisation: 'CUMP', tracabilite: 'AUCUN', estStockable: !estService.value, actif: true }
   if (art) articlesApi.conversions(art.id).then((c) => { conversions.value = c }).catch(() => {})
 }
 
-watch(() => edition.value?.categorie, (c) => { if (c === 'SERVICE' && edition.value) edition.value.estStockable = false })
 
 async function enregistrer() {
   erreurEdition.value = ''
   const { id, utilise, ...corps } = edition.value
+  corps.typeArticle = props.type
+  if (!estProduit.value) corps.categorie = props.type
   try {
     const dto = id ? await articlesApi.modifier(id, corps) : await articlesApi.creer(corps)
-    toast.ok(id ? `Article ${dto.sku} modifié` : `Article ${dto.sku} créé`)
+    toast.ok(`${page_.value.element} ${dto.sku} ${id ? 'modifié' : 'créé'}`)
     if (!id) { ouvrir(dto); } else { edition.value = null }
     charger()
   } catch (e) {
@@ -108,19 +133,19 @@ async function creerReferentiel() {
 </script>
 
 <template>
-  <PageHeader titre="Articles & unités" sous-titre="Catalogue des articles achetés et stockés, avec leur unité de base et les conversions d'unités d'achat.">
+  <PageHeader :titre="page_.titre" :sous-titre="page_.sousTitre">
     <template v-if="peutEcrire">
       <button type="button" class="btn btn-light" @click="ajout = { type: 'famille', code: '', libelle: '', arbitrageDgObligatoire: false }">Nouvelle famille</button>
       <button type="button" class="btn btn-light" @click="ajout = { type: 'unite', code: '', libelle: '' }">Nouvelle unité</button>
-      <button type="button" class="btn btn-primary" @click="ouvrir()"><Icon name="plus" /> Nouvel article</button>
+      <button type="button" class="btn btn-primary" @click="ouvrir()"><Icon name="plus" /> {{ page_.nouveau }}</button>
     </template>
   </PageHeader>
 
   <div class="filters">
     <input v-model="filtres.q" type="search" class="form-control form-control-sm search" placeholder="SKU ou libellé…" aria-label="Rechercher">
-    <select v-model="filtres.categorie" class="form-select form-select-sm w-auto" aria-label="Catégorie">
+    <select v-if="estProduit" v-model="filtres.categorie" class="form-select form-select-sm w-auto" aria-label="Catégorie">
       <option value="">Toutes catégories</option>
-      <option v-for="(l, k) in CATEGORIES_ARTICLE" :key="k" :value="k">{{ l }}</option>
+      <option v-for="(l, k) in CATEGORIES_PRODUIT" :key="k" :value="k">{{ l }}</option>
     </select>
     <select v-model="filtres.idFamille" class="form-select form-select-sm w-auto" aria-label="Famille">
       <option value="">Toutes familles</option>
@@ -134,18 +159,18 @@ async function creerReferentiel() {
   <div v-if="erreur" class="alert alert-danger">{{ erreur }}</div>
   <section class="panel">
     <Chargement v-if="res === null" />
-    <Vide v-else-if="!res.items.length" titre="Aucun article" texte="Modifiez les filtres ou créez un article." />
+    <Vide v-else-if="!res.items.length" :titre="page_.vide" texte="Modifiez les filtres ou créez-en un." />
     <div v-else class="table-responsive">
       <table class="table">
-        <thead><tr><th>Article</th><th>Famille</th><th>Catégorie</th><th>Unité de base</th><th class="num">TVA</th><th>Valorisation</th><th>Statut</th></tr></thead>
+        <thead><tr><th>{{ page_.element }}</th><th>Famille</th><th v-if="estProduit">Catégorie</th><th>Unité de base</th><th class="num">TVA</th><th v-if="avecValorisation">Valorisation</th><th>Statut</th></tr></thead>
         <tbody>
           <tr v-for="art in res.items" :key="art.id" :class="{ cliquable: peutEcrire }" @click="peutEcrire && ouvrir(art)">
             <td><span class="cell-main">{{ art.libelle }}</span><span class="cell-sub">{{ art.sku }}</span></td>
             <td>{{ art.familleLibelle }}</td>
-            <td>{{ CATEGORIES_ARTICLE[art.categorie] || art.categorie }}<span v-if="!art.estStockable" class="cell-sub">non stocké</span></td>
+            <td v-if="estProduit">{{ CATEGORIES_PRODUIT[art.categorie] || art.categorie }}<span v-if="!art.estStockable" class="cell-sub">non stocké</span></td>
             <td>{{ art.uniteBaseLibelle }}</td>
             <td class="num">{{ art.tauxTva }} %</td>
-            <td>{{ art.valorisation }}<span v-if="art.tracabilite !== 'AUCUN'" class="cell-sub">suivi {{ art.tracabilite.toLowerCase() }}</span></td>
+            <td v-if="avecValorisation">{{ art.valorisation }}<span v-if="art.tracabilite !== 'AUCUN'" class="cell-sub">suivi {{ art.tracabilite.toLowerCase() }}</span></td>
             <td><span class="status" :class="art.actif ? 'ok' : 'ko'">{{ art.actif ? 'Actif' : 'Inactif' }}</span></td>
           </tr>
         </tbody>
@@ -156,7 +181,7 @@ async function creerReferentiel() {
     </div>
   </section>
 
-  <Modal v-if="edition" :titre="edition.id ? `Article ${edition.sku}` : 'Nouvel article'" large @fermer="edition = null">
+  <Modal v-if="edition" :titre="edition.id ? `${page_.element} ${edition.sku}` : page_.nouveau" large @fermer="edition = null">
     <div v-if="erreurEdition" class="alert alert-danger">{{ erreurEdition }}</div>
     <div class="form-grid">
       <div><label class="form-label" for="sku">SKU</label><input id="sku" v-model="edition.sku" class="form-control" maxlength="50"></div>
@@ -168,10 +193,10 @@ async function creerReferentiel() {
           <option v-for="f in familles.filter((x) => x.actif || x.id === edition.idFamille)" :key="f.id" :value="f.id">{{ f.libelle }}</option>
         </select>
       </div>
-      <div>
+      <div v-if="estProduit">
         <label class="form-label" for="cat">Catégorie</label>
         <select id="cat" v-model="edition.categorie" class="form-select" :disabled="edition.utilise">
-          <option v-for="(l, k) in CATEGORIES_ARTICLE" :key="k" :value="k">{{ l }}</option>
+          <option v-for="(l, k) in CATEGORIES_PRODUIT" :key="k" :value="k">{{ l }}</option>
         </select>
       </div>
       <div>
@@ -180,19 +205,19 @@ async function creerReferentiel() {
           <option :value="null" disabled>Choisir…</option>
           <option v-for="u in unites.filter((x) => x.actif || x.id === edition.idUniteBase)" :key="u.id" :value="u.id">{{ u.libelle }} ({{ u.code }})</option>
         </select>
-        <div v-if="edition.utilise" class="form-text">Article déjà utilisé : la catégorie, l'unité de base, la valorisation et la traçabilité ne peuvent plus changer.</div>
+        <div v-if="edition.utilise" class="form-text">Déjà utilisé : <template v-if="estProduit">la catégorie, </template>l'unité de base<template v-if="avecValorisation">, la valorisation</template><template v-if="!estService"> et la traçabilité</template> ne peuvent plus changer.</div>
       </div>
       <div><label class="form-label" for="tva">Taux de TVA (%)</label><input id="tva" v-model.number="edition.tauxTva" type="number" min="0" max="100" step="0.01" class="form-control"></div>
-      <div>
+      <div v-if="avecValorisation">
         <label class="form-label" for="valo">Valorisation</label>
         <select id="valo" v-model="edition.valorisation" class="form-select" :disabled="edition.utilise"><option value="CUMP">CUMP</option><option value="FIFO">FIFO</option></select>
       </div>
-      <div>
+      <div v-if="!estService">
         <label class="form-label" for="tra">Traçabilité</label>
         <select id="tra" v-model="edition.tracabilite" class="form-select" :disabled="edition.utilise"><option value="AUCUN">Aucune</option><option value="LOT">Par lot</option><option value="SERIE">Par numéro de série</option></select>
       </div>
       <div class="full"><label class="form-label" for="desc">Description</label><textarea id="desc" v-model="edition.description" rows="2" class="form-control"></textarea></div>
-      <div class="form-check"><input id="stk" v-model="edition.estStockable" type="checkbox" class="form-check-input" :disabled="edition.categorie === 'SERVICE'"><label class="form-check-label" for="stk">Article stocké</label></div>
+      <div v-if="!estService" class="form-check"><input id="stk" v-model="edition.estStockable" type="checkbox" class="form-check-input"><label class="form-check-label" for="stk">Stocké</label></div>
       <div class="form-check"><input id="act" v-model="edition.actif" type="checkbox" class="form-check-input"><label class="form-check-label" for="act">Actif</label></div>
     </div>
 
