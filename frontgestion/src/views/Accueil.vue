@@ -5,6 +5,7 @@ import { useAuth } from '@/composables/useAuth'
 import { reportingApi } from '@/api/reporting'
 import { besoinsApi } from '@/api/besoins'
 import { notificationsApi } from '@/api/notifications'
+import { approAccueilApi } from '@/api/appro/accueil'
 import { dateFr, depuis, nombre } from '@/utils/format'
 import Statut from '@/components/ui/Statut.vue'
 import Chargement from '@/components/ui/Chargement.vue'
@@ -16,6 +17,7 @@ const acc = ref(null)
 const kpi = ref(null)
 const aValider = ref([])
 const notifs = ref([])
+const compteursAppro = ref([]) // GET /api/appro/accueil/compteurs : déjà filtrés par acteur, non nuls
 
 const moment = computed(() => {
   const h = new Date().getHours()
@@ -35,6 +37,7 @@ const aFaire = computed(() => {
     { n: acc.value.budgetsAValider, texte: 'proposition(s) de budget à valider', to: '/finance/budgets', icone: 'wallet' },
     { n: acc.value.grillesAValider, texte: 'grille salariale à valider', to: '/finance/grille', icone: 'list' },
     { n: acc.value.mesBesoinsEnCours, texte: 'de vos besoins sont en cours', to: { path: '/besoins', query: { vue: 'mes-demandes' } }, icone: 'list' },
+    ...compteursAppro.value.map((c) => ({ n: c.nombre, texte: c.texte, to: c.lien, icone: c.icone })),
   ]
   return l.filter((x) => x.n > 0)
 })
@@ -44,6 +47,7 @@ onMounted(async () => {
   const taches = [
     besoinsApi.lister({ vue: 'a-valider' }).then((l) => { aValider.value = l.slice(0, 5) }).catch(() => {}),
     notificationsApi.lister(false, 6).then((l) => { notifs.value = l }).catch(() => {}),
+    approAccueilApi.compteurs().then((l) => { compteursAppro.value = l }).catch(() => {}),
   ]
   if (a('RH', 'DG', 'Finance', 'ADMIN')) taches.push(reportingApi.tableauDeBord().then((t) => { kpi.value = t.chiffres }).catch(() => {}))
   await Promise.all(taches)
