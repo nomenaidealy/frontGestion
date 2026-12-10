@@ -7,6 +7,8 @@ export const stocksApi = {
   options: () => http.get('/api/appro/stocks/options'),
   disponible: (idArticle, idDepot) => http.get(`/api/appro/stocks/disponible${qs({ idArticle, idDepot })}`),
   entreeInitiale: (e) => http.post('/api/appro/stocks/entree-initiale', e),
+  transfert: (t) => http.post('/api/appro/stocks/transfert', t),
+  rebut: (r) => http.post('/api/appro/stocks/rebut', r),
   mouvements: (f = {}) => http.get(`/api/appro/mouvements${qs(f)}`),
 }
 
