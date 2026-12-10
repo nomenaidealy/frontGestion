@@ -170,7 +170,11 @@ async function annuler() {
           <tbody>
             <tr v-for="l in f.litiges" :key="l.id">
               <td>{{ TYPES_ECART[l.typeEcart] || l.typeEcart }}</td>
-              <td>{{ l.motif }}<span v-if="l.idDocumentJustificatif" class="cell-sub">Justificatif #{{ l.idDocumentJustificatif }}</span></td>
+              <td>
+                {{ l.motif }}
+                <span v-if="l.motifResolution" class="cell-sub">Levée : {{ l.motifResolution }}</span>
+                <span v-if="l.idDocumentJustificatif" class="cell-sub">Justificatif #{{ l.idDocumentJustificatif }}</span>
+              </td>
               <td><Statut type="litige" :valeur="l.resolution" /></td>
               <td>{{ l.debloquePar || '—' }}<span v-if="l.dateResolution" class="cell-sub">{{ dateHeure(l.dateResolution) }}</span></td>
               <td class="nowrap">{{ dateHeure(l.dateOuverture) }}</td>
