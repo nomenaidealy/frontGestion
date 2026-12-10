@@ -3,6 +3,8 @@
 // dérogation, transmission Finance, avis budgétaire, niveau et décision d'arbitrage.
 // Les boutons suivent strictement workflow.actions : le back reste seul juge des droits (RG-DRT-A01/A02).
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAuth } from '@/composables/useAuth'
 import {
   consultationsApi, PROFILS, MOTIFS_DEROGATION, AVIS_FINANCE, CHOIX_ARBITRAGE, NIVEAUX_ARBITRAGE,
 } from '@/api/appro/consultations'
@@ -19,6 +21,9 @@ import Icon from '@/components/ui/Icon.vue'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
 const toast = useToast()
+const route = useRoute()
+const { a, currentUser } = useAuth()
+const estRespAppro = a('ResponsableAppro')
 
 const comp = ref(null)   // ComparateurGlobalDto
 const c = ref(null)      // ConsultationDetailDto (dérogation, justification…)
@@ -40,7 +45,11 @@ async function charger() {
   } catch (e) { erreur.value = e.message }
 }
 watch(() => props.id, () => { bcGeneres.value = []; charger() })
-onMounted(charger)
+// « Arbitrer » depuis la fiche consultation : ouvre directement la modale d'arbitrage si elle est permise
+onMounted(async () => {
+  await charger()
+  if (route.query.arbitrer && comp.value?.workflow?.actions?.peutArbitrer) ouvrirArbitrage()
+})
 
 const wf = computed(() => comp.value?.workflow || {})
 const actions = computed(() => wf.value.actions || {})
@@ -53,6 +62,15 @@ const fournisseurs = computed(() => [...(comp.value?.classement || [])].sort((a,
 const recommandee = computed(() => fournisseurs.value.find((o) => o.idProforma === wf.value.idProformaRecommandee) || null)
 const allotissement = computed(() => comp.value?.mode === 'ALLOTISSEMENT')
 const attenteRespAppro = computed(() => comp.value?.etat === 'EN_ATTENTE_FINANCE' && !!avis.value)
+// Séparation des tâches (RG-DRT-A02 n°4-5) : le Resp. Appro acheteur ou demandeur ne peut pas arbitrer.
+// Affiché dès l'ouverture, pour qu'il sache d'avance que l'arbitrage reviendra à un autre Resp. Appro ou au DG.
+const conflitArbitrage = computed(() => {
+  const w = wf.value
+  if (!w?.autoActe || !estRespAppro || !['OUVERTE', 'COMPAREE', 'EN_ATTENTE_FINANCE'].includes(comp.value?.etat)) return null
+  const estAcheteur = c.value?.idAcheteur != null && c.value?.idAcheteur === currentUser.value?.id
+  if (estAcheteur && w.autoDemande) return "l'acheteur et le demandeur"
+  return estAcheteur ? "l'acheteur" : 'le demandeur'
+})
 const derogationManquante = computed(() => wf.value.derogationRequise && !c.value?.derogation)
 
 const deux = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
@@ -233,8 +251,8 @@ async function escalader() {
       </div>
     </div>
 
-    <div v-if="wf.autoActe" class="alert alert-info">
-      Vous êtes acheteur ou demandeur : arbitrage par le DG.
+    <div v-if="conflitArbitrage && !actions.peutArbitrer" class="alert alert-light small py-2">
+      Vous êtes {{ conflitArbitrage }} : l'arbitrage revient à un autre Responsable Appro ou au DG.
     </div>
 
     <div class="grid-2" style="margin-bottom:18px">

@@ -14,7 +14,7 @@ import Modal from '@/components/ui/Modal.vue'
 import Icon from '@/components/ui/Icon.vue'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
-const { a, peut } = useAuth()
+const { a, peut, currentUser } = useAuth()
 const toast = useToast()
 const peutEcrire = peut('appro.consultations.gerer')
 const peutEscaladerDg = a('Acheteur', 'ResponsableAppro', 'Finance', 'DG')
@@ -29,7 +29,19 @@ const poids = reactive({ profil: 'EQUILIBRE', wPrix: 40, wDelai: 30, wPaiement: 
 const sommePoids = computed(() => [poids.wPrix, poids.wDelai, poids.wPaiement, poids.wQualite].reduce((s, x) => s + (Number(x) || 0), 0))
 const modifiable = computed(() => c.value && ['OUVERTE', 'COMPAREE'].includes(c.value.etat) && peutEcrire)
 // Workflow P3 renvoyé par le back : actions possibles pour l'utilisateur connecté
-const actionAttendue = computed(() => Object.values(c.value?.workflow?.actions || {}).some(Boolean))
+// « Exiger arbitrage DG » reste possible mais n'est pas une action attendue : on ne l'annonce pas comme telle.
+const actionAttendue = computed(() => Object.entries(c.value?.workflow?.actions || {}).some(([k, v]) => v && k !== 'peutEscaladerDg'))
+const peutArbitrer = computed(() => !!c.value?.workflow?.actions?.peutArbitrer)
+const estRespAppro = a('ResponsableAppro')
+// Séparation des tâches (RG-DRT-A02 n°4-5) : le Resp. Appro acheteur ou demandeur ne peut pas arbitrer.
+// Affiché dès l'ouverture, pour qu'il sache d'avance que l'arbitrage reviendra à un autre Resp. Appro ou au DG.
+const conflitArbitrage = computed(() => {
+  const w = c.value?.workflow
+  if (!w?.autoActe || !estRespAppro || !['OUVERTE', 'COMPAREE', 'EN_ATTENTE_FINANCE'].includes(c.value?.etat)) return null
+  const estAcheteur = c.value?.idAcheteur != null && c.value?.idAcheteur === currentUser.value?.id
+  if (estAcheteur && w.autoDemande) return "l'acheteur et le demandeur"
+  return estAcheteur ? "l'acheteur" : 'le demandeur'
+})
 const attenteRespAppro = computed(() => c.value?.etat === 'EN_ATTENTE_FINANCE' && !!c.value?.workflow?.avisCourant)
 
 // Saisie d'une pro-forma
@@ -166,13 +178,21 @@ async function leverArbitrageDg() {
       <button v-if="c.exigerArbitrageDg && estDg && ['OUVERTE', 'COMPAREE', 'EN_ATTENTE_FINANCE'].includes(c.etat)" type="button" class="btn btn-light" @click="levee = { motif: '', erreur: '', envoi: false }">
         Lever l'arbitrage DG
       </button>
-      <RouterLink :to="`/appro/consultations/${c.id}/comparateur`" class="btn" :class="actionAttendue ? 'btn-primary' : 'btn-light'"><Icon name="scale" /> Comparateur</RouterLink>
+      <RouterLink :to="`/appro/consultations/${c.id}/comparateur`" class="btn" :class="actionAttendue && !peutArbitrer ? 'btn-primary' : 'btn-light'"><Icon name="scale" /> Comparateur</RouterLink>
+      <RouterLink v-if="peutArbitrer" :to="`/appro/consultations/${c.id}/comparateur?arbitrer=1`" class="btn btn-primary"><Icon name="check" /> Arbitrer</RouterLink>
       <button v-if="modifiable" type="button" class="btn btn-primary" @click="ouvrirSaisie"><Icon name="plus" /> Saisir une pro-forma</button>
     </PageHeader>
 
-    <div v-if="actionAttendue" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <span>Une action vous attend sur cette consultation (dérogation, transmission Finance, avis ou arbitrage).</span>
+    <div v-if="peutArbitrer" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <span><b>L'arbitrage vous revient :</b> l'avis Finance est émis, choisissez l'offre retenue (ou renvoyez / rejetez la consultation).</span>
+      <RouterLink :to="`/appro/consultations/${c.id}/comparateur?arbitrer=1`" class="btn btn-sm btn-primary"><Icon name="check" /> Arbitrer</RouterLink>
+    </div>
+    <div v-else-if="actionAttendue" class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <span>Une action vous attend sur cette consultation (dérogation, transmission Finance ou avis).</span>
       <RouterLink :to="`/appro/consultations/${c.id}/comparateur`" class="btn btn-sm btn-primary">Ouvrir le comparateur</RouterLink>
+    </div>
+    <div v-if="conflitArbitrage" class="alert alert-light small py-2">
+      Vous êtes {{ conflitArbitrage }} : l'arbitrage revient à un autre Responsable Appro ou au DG.
     </div>
 
     <div v-if="c.exigerArbitrageDg" class="alert alert-info">
