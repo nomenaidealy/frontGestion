@@ -18,6 +18,10 @@ const props = defineProps({ id: { type: [String, Number], required: true } })
 const { peut, currentUser } = useAuth()
 const toast = useToast()
 const bc = ref(null)
+// État des reliquats : utile dès l'envoi au fournisseur, tant qu'une ligne n'est pas entièrement acceptée
+const reliquatEditable = computed(() => bc.value
+  && ['ENVOYE', 'PARTIELLEMENT_RECU', 'CLOTURE'].includes(bc.value.entete.etat)
+  && bc.value.lignes.some((l) => Number(l.qteCommandee) > Number(l.qteAccepteeCumulee || 0)))
 const erreur = ref('')
 const envoi = ref(false)
 const avenants = ref([])
@@ -146,6 +150,7 @@ async function confirmerMotif() {
         </p>
       </template>
       <a :href="commandesApi.pdfUrl(bc.entete.id)" target="_blank" rel="noopener" class="btn btn-light"><Icon name="download" /> PDF</a>
+      <a v-if="reliquatEditable" :href="commandesApi.reliquatsPdfUrl(bc.entete.id)" target="_blank" rel="noopener" class="btn btn-light"><Icon name="download" /> Reliquats (PDF)</a>
       <button v-if="bc.actions?.peutAnnuler" type="button" class="btn btn-outline-danger" :disabled="envoi" @click="ouvrirMotif('annuler')">Annuler</button>
       <button v-if="bc.actions?.peutCloturer" type="button" class="btn btn-light" :disabled="envoi" @click="ouvrirMotif('cloturer')">Clôturer</button>
       <button v-if="bc.actions?.peutValider" type="button" class="btn btn-primary" :disabled="envoi" @click="valider"><Icon name="check" /> Valider</button>
