@@ -81,7 +81,7 @@ export const DROITS = {
   'appro.stocks.mouvementManuel': ['Magasinier', 'ResponsableAppro'],   // transfert et mise au rebut motivés
 
   // ---------------------------------------------------------------- A0 — Référentiels
-  'appro.articles.consulter': SERVICE_APPRO_ET_DIRECTION,
+  'appro.articles.consulter': APPRO_FINANCE_ET_DIRECTION,   // la Finance consulte le catalogue (prix, TVA) sans le modifier
   'appro.articles.gerer': ['ADMIN', 'DG', 'ResponsableAppro', 'Acheteur'],
   'appro.fournisseurs.consulter': APPRO_FINANCE_ET_DIRECTION, // la Finance seule saisit les RIB
   'appro.tarifs.consulter': SERVICE_APPRO_ET_DIRECTION,

@@ -5,7 +5,12 @@
 export function approRoutes(v) {
   return [
     // === P1 : Référentiels & Inventaires ===
-    { path: '/appro/articles', name: 'appro-articles', component: v('appro/referentiels/ArticlesListe'), meta: { droit: 'appro.articles.consulter' } },
+    // Catalogue séparé par type d'article ; même écran, paramétré par le type
+    { path: '/appro/articles', redirect: '/appro/produits' },
+    { path: '/appro/produits', name: 'appro-produits', component: v('appro/referentiels/ArticlesListe'), props: { type: 'PRODUIT' }, meta: { droit: 'appro.articles.consulter' } },
+    { path: '/appro/services', name: 'appro-services', component: v('appro/referentiels/ArticlesListe'), props: { type: 'SERVICE' }, meta: { droit: 'appro.articles.consulter' } },
+    // Provisoire, en attendant l'écran dédié aux immobilisations
+    { path: '/appro/catalogue-immobilisations', name: 'appro-catalogue-immobilisations', component: v('appro/referentiels/ArticlesListe'), props: { type: 'IMMOBILISATION' }, meta: { droit: 'appro.articles.consulter' } },
     { path: '/appro/fournisseurs', name: 'appro-fournisseurs', component: v('appro/referentiels/FournisseursListe'), meta: { droit: 'appro.fournisseurs.consulter' } },
     { path: '/appro/tarifs', name: 'appro-tarifs', component: v('appro/referentiels/TarifsFournisseur'), meta: { droit: 'appro.tarifs.consulter' } },
     { path: '/appro/entrepots', name: 'appro-entrepots', component: v('appro/referentiels/EntrepotsListe'), meta: { droit: 'appro.entrepots.consulter' } },

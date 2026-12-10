@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { demandesApi } from '@/api/appro/demandes'
 import { qte } from '@/api/appro/stocks'
 import { useToast } from '@/composables/useToast'
-import { aujourdhui, ariary, CATEGORIES_ARTICLE } from '@/utils/format'
+import { aujourdhui, ariary, CATEGORIES_ARTICLE, TYPES_ARTICLE } from '@/utils/format'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import Chargement from '@/components/ui/Chargement.vue'
 import Icon from '@/components/ui/Icon.vue'
@@ -16,6 +16,11 @@ const toast = useToast()
 
 const idEdition = route.query.id ? Number(route.query.id) : null
 const options = ref(null)
+// Articles regroupés par type ; une demande Matière première n'achète pas de service
+const groupesArticles = computed(() => ['PRODUIT', 'SERVICE', 'IMMOBILISATION']
+  .filter((t) => !(t === 'SERVICE' && form.nature === 'MATIERE_PREMIERE'))
+  .map((t) => ({ type: t, libelle: TYPES_ARTICLE[t] + 's', articles: (options.value?.articles || []).filter((a) => (a.typeArticle || 'PRODUIT') === t) }))
+  .filter((g) => g.articles.length))
 const circuit = ref(null)
 const erreurs = ref([])
 const envoi = ref(false)
@@ -191,7 +196,9 @@ async function enregistrer(soumettre) {
                   <label class="form-label" :for="`art${i}`">Article</label>
                   <select :id="`art${i}`" v-model="l.idArticle" class="form-select" @change="choisirArticle(l)">
                     <option :value="null" disabled>Choisir…</option>
-                    <option v-for="a in options.articles" :key="a.id" :value="a.id">{{ a.sku }} — {{ a.libelle }} ({{ CATEGORIES_ARTICLE[a.categorie] || a.categorie }})</option>
+                    <optgroup v-for="g in groupesArticles" :key="g.type" :label="g.libelle">
+                      <option v-for="a in g.articles" :key="a.id" :value="a.id">{{ a.sku }} — {{ a.libelle }}<template v-if="g.type === 'PRODUIT'"> ({{ CATEGORIES_ARTICLE[a.categorie] || a.categorie }})</template></option>
+                    </optgroup>
                   </select>
                   <div v-if="l.idArticle && stock[l.idArticle]" class="form-text">
                     Stock net disponible au dépôt : <b>{{ qte(stock[l.idArticle].netDisponible) }} {{ article(l.idArticle)?.uniteBaseCode }}</b>

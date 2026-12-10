@@ -151,6 +151,15 @@ export const CATEGORIES_ARTICLE = {
   IMMOBILISATION: 'Immobilisation',
   SERVICE: 'Service',
 }
+/** Nature de l'article : chaque type a sa page dans « Référentiels achats ». */
+export const TYPES_ARTICLE = { PRODUIT: 'Produit', SERVICE: 'Service', IMMOBILISATION: 'Immobilisation' }
+/** Catégories d'usage d'un produit (un service ou une immobilisation a une catégorie égale à son type). */
+export const CATEGORIES_PRODUIT = {
+  MATIERE_PREMIERE: 'Matière première',
+  MARCHANDISE_REVENTE: 'Marchandise revente',
+  FOURNITURE: 'Fourniture',
+  EQUIPEMENT: 'Équipement',
+}
 /** Paramètres de politique_appro (RG-REF-A08) : libellé, type de saisie et bornes contrôlées aussi côté serveur. */
 export const PARAMETRES_POLITIQUE = {
   poste_daf: { libelle: 'Poste Finance (DAF)', type: 'poste' },
