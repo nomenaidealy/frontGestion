@@ -19,6 +19,7 @@ export function approRoutes(v) {
     // === P3 : Consultations, Comparateur & Paiements ===
     { path: '/appro/consultations', name: 'appro-consultations', component: v('appro/consultations/ConsultationsListe'), meta: { droit: 'appro.consultations.consulter' } },
     { path: '/appro/consultations/:id(\\d+)', name: 'appro-consultation-fiche', component: v('appro/consultations/ConsultationFiche'), props: true, meta: { droit: 'appro.consultations.consulter' } },
+    { path: '/appro/consultations/:id(\\d+)/comparateur', name: 'appro-consultation-comparateur', component: v('appro/consultations/ComparateurConsultation'), props: true, meta: { droit: 'appro.consultations.consulter' } },
 
     // === P4 : Commandes, Réceptions & Retours ===
     { path: '/appro/commandes', name: 'appro-commandes', component: v('appro/commandes/CommandesListe'), meta: { droit: 'appro.commandes.consulter' } },
