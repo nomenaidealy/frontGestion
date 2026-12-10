@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { consultationsApi, PROFILS } from '@/api/appro/consultations'
 import { qte } from '@/api/appro/stocks'
 import { useAuth } from '@/composables/useAuth'
@@ -15,6 +15,7 @@ import Modal from '@/components/ui/Modal.vue'
 import Icon from '@/components/ui/Icon.vue'
 
 const router = useRouter()
+const route = useRoute()
 const { peut } = useAuth()
 const toast = useToast()
 const peutCreer = peut('appro.consultations.gerer')
@@ -50,7 +51,20 @@ async function charger() {
 let minuteur
 watch(etat, () => { page.value = 0; charger() })
 watch(q, () => { clearTimeout(minuteur); minuteur = setTimeout(() => { page.value = 0; charger() }, 300) })
-onMounted(charger)
+onMounted(async () => {
+  charger()
+  // Arrivée depuis la fiche d'une demande : ouvre le popup avec ses lignes déjà cochées
+  if (route.query.nouvelle && peutCreer) {
+    const ref_da = route.query.da
+    await ouvrirCreation()
+    if (ref_da) {
+      creation.value.ids = (eligibles.value || [])
+        .filter((l) => l.refDa === ref_da)
+        .map((l) => l.idDaLigne)
+    }
+    router.replace({ query: {} })   // évite de rouvrir le popup au rechargement
+  }
+})
 
 async function ouvrirCreation() {
   creation.value = reactive({ objet: '', mode: 'GLOBAL', profil: 'EQUILIBRE', ids: [], exigerArbitrageDg: false })

@@ -14,14 +14,32 @@ import Icon from '@/components/ui/Icon.vue'
 const { peut } = useAuth()
 const toast = useToast()
 const peutReprendre = peut('appro.stocks.repriseInitiale')
+const peutMouvementer = peut('appro.stocks.mouvementManuel')
 const TYPES_MVT = {
   ENTREE_INITIALE: 'Stock initial', RECEPTION: 'Réception', SORTIE_INTERNE: 'Sortie interne', TRANSFERT: 'Transfert',
   AJUSTEMENT_INVENTAIRE: 'Ajustement inventaire', RETOUR_FOURNISSEUR: 'Retour fournisseur', REBUT: 'Mise au rebut',
 }
+const ORIGINES = {
+  STOCK_INITIAL: 'Reprise initiale', DEMANDE_ACHAT: "Demande d'achat", RECEPTION: 'Réception', BON_RETOUR: 'Bon de retour',
+  TRANSFERT: 'Transfert manuel', REQUALIFICATION: 'Requalification', REBUT: 'Mise au rebut', INVENTAIRE: 'Inventaire',
+}
+// Fiche à ouvrir selon le document d'origine résolu par le back, si l'utilisateur a le droit de la consulter
+// (sinon la référence s'affiche sans lien : la Finance voit le stock mais pas les réceptions, par exemple).
+const ROUTES_ORIGINE = {
+  DEMANDE_ACHAT: ['appro-demande-fiche', 'appro.demandes.consulter'],
+  RECEPTION: ['appro-reception-fiche', 'appro.receptions.consulter'],
+  BON_RETOUR: ['appro-retour-fiche', 'appro.retours.consulter'],
+  INVENTAIRE: ['appro-inventaire-fiche', 'appro.inventaires.consulter'],
+}
+const lienOrigine = (m) => {
+  const r = m.origineDocId && ROUTES_ORIGINE[m.origineDocType]
+  return r && peut(r[1]) ? { name: r[0], params: { id: m.origineDocId } } : null
+}
+const MOTIF_MIN = 5
 
 const onglet = ref('etat')
 const options = ref({ articles: [], depots: [], emplacements: [] })
-const filtres = reactive({ idDepot: '', idArticle: '', q: '' })
+const filtres = reactive({ idDepot: '', idArticle: '', q: '', type: '' })
 const lignes = ref(null)
 const mvts = ref(null)
 const pageMvt = ref(0)
@@ -42,14 +60,14 @@ async function chargerEtat() {
 async function chargerMouvements() {
   mvts.value = null
   try {
-    mvts.value = await stocksApi.mouvements({ idArticle: filtres.idArticle, page: pageMvt.value, size: 20 })
+    mvts.value = await stocksApi.mouvements({ idArticle: filtres.idArticle, type: filtres.type, page: pageMvt.value, size: 20 })
     erreur.value = ''
   } catch (e) { erreur.value = e.message; mvts.value = { content: [], page: 0, totalPages: 0, totalElements: 0 } }
 }
 const charger = () => (onglet.value === 'etat' ? chargerEtat() : chargerMouvements())
 
 let minuteur
-watch(() => [filtres.idDepot, filtres.idArticle, onglet.value], () => { pageMvt.value = 0; charger() })
+watch(() => [filtres.idDepot, filtres.idArticle, filtres.type, onglet.value], () => { pageMvt.value = 0; charger() })
 watch(() => filtres.q, () => { clearTimeout(minuteur); minuteur = setTimeout(charger, 300) })
 onMounted(async () => {
   try { options.value = await stocksApi.options() } catch (e) { erreur.value = e.message }
@@ -60,6 +78,49 @@ function ouvrirReprise() {
   erreurReprise.value = ''
   reprise.value = { idArticle: null, idEmplacement: null, quantite: null, coutUnitaire: null, motif: 'Reprise du stock existant' }
 }
+// Transfert et mise au rebut (motif obligatoire) depuis une ligne article × dépôt
+const manuel = ref(null)
+const erreurManuel = ref('')
+const envoiManuel = ref(false)
+const emplacementsDuDepot = (idDepot, types) => options.value.emplacements.filter((e) => e.idDepot === idDepot && types.includes(e.type))
+const sourcesManuel = computed(() => (manuel.value
+  ? emplacementsDuDepot(manuel.value.ligne.idDepot, manuel.value.mode === 'transfert' ? ['DISPONIBLE'] : ['DISPONIBLE', 'QUARANTAINE'])
+  : []))
+const destinationsManuel = computed(() => (manuel.value
+  ? options.value.emplacements.filter((e) => ['DISPONIBLE', 'QUARANTAINE'].includes(e.type) && e.id !== manuel.value.idEmplacementSource)
+  : []))
+const sourceManuel = computed(() => options.value.emplacements.find((e) => e.id === manuel.value?.idEmplacementSource))
+// Quantité indicative du dépôt pour le type d'emplacement choisi (le serveur refuse tout dépassement : 409).
+const maxManuel = computed(() => {
+  if (!manuel.value || !sourceManuel.value) return null
+  return sourceManuel.value.type === 'QUARANTAINE' ? Number(manuel.value.ligne.quarantaine) : Number(manuel.value.ligne.netDisponible)
+})
+const manuelValide = computed(() => manuel.value && manuel.value.idEmplacementSource && manuel.value.quantite > 0
+  && (manuel.value.mode === 'rebut' || manuel.value.idEmplacementDestination)
+  && (manuel.value.motif || '').trim().length >= MOTIF_MIN)
+
+function ouvrirManuel(mode, ligne) {
+  erreurManuel.value = ''
+  manuel.value = { mode, ligne, idEmplacementSource: null, idEmplacementDestination: null, quantite: null, motif: '' }
+  manuel.value.idEmplacementSource = sourcesManuel.value[0]?.id ?? null
+}
+async function enregistrerManuel() {
+  const m = manuel.value
+  envoiManuel.value = true
+  try {
+    const base = { idArticle: m.ligne.idArticle, idEmplacementSource: m.idEmplacementSource, quantite: m.quantite, motif: m.motif.trim() }
+    if (m.mode === 'transfert') {
+      await stocksApi.transfert({ ...base, idEmplacementDestination: m.idEmplacementDestination })
+      toast.ok('Transfert enregistré')
+    } else {
+      await stocksApi.rebut(base)
+      toast.ok('Mise au rebut enregistrée')
+    }
+    manuel.value = null
+    charger()
+  } catch (e) { erreurManuel.value = e.message } finally { envoiManuel.value = false }
+}
+
 async function enregistrerReprise() {
   try {
     await stocksApi.entreeInitiale(reprise.value)
@@ -88,6 +149,10 @@ async function enregistrerReprise() {
       <option value="">Tous les articles</option>
       <option v-for="art in options.articles" :key="art.id" :value="art.id">{{ art.sku }} — {{ art.libelle }}</option>
     </select>
+    <select v-if="onglet === 'mouvements'" v-model="filtres.type" class="form-select form-select-sm w-auto" aria-label="Type de mouvement">
+      <option value="">Tous les types</option>
+      <option v-for="(lib, code) in TYPES_MVT" :key="code" :value="code">{{ lib }}</option>
+    </select>
     <input v-if="onglet === 'etat'" v-model="filtres.q" type="search" class="form-control form-control-sm search" placeholder="SKU ou libellé…" aria-label="Rechercher">
   </div>
 
@@ -98,7 +163,7 @@ async function enregistrerReprise() {
     <Vide v-else-if="!lignes.length" titre="Aucun stock" texte="Les articles apparaissent ici dès leur première entrée en stock." />
     <div v-else class="table-responsive">
       <table class="table">
-        <thead><tr><th>Article</th><th>Dépôt</th><th class="num">Physique</th><th class="num">Réservé</th><th class="num">Net disponible</th><th class="num">Quarantaine</th><th class="num">CUMP</th><th class="num">Valeur</th></tr></thead>
+        <thead><tr><th>Article</th><th>Dépôt</th><th class="num">Physique</th><th class="num">Réservé</th><th class="num">Net disponible</th><th class="num">Quarantaine</th><th class="num">CUMP</th><th class="num">Valeur</th><th v-if="peutMouvementer"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
           <tr v-for="l in lignes" :key="`${l.idArticle}-${l.idDepot}`">
             <td><span class="cell-main">{{ l.libelleArticle }}</span><span class="cell-sub">{{ l.sku }} · {{ l.valorisation }}</span></td>
@@ -109,6 +174,10 @@ async function enregistrerReprise() {
             <td class="num">{{ Number(l.quarantaine) ? qte(l.quarantaine) : '—' }}</td>
             <td class="num">{{ Number(l.cump).toLocaleString('fr-FR', { maximumFractionDigits: 4 }) }}</td>
             <td class="num">{{ ariary(l.valeurTotale) }}</td>
+            <td v-if="peutMouvementer" class="actions-cell">
+              <button type="button" class="btn btn-light btn-sm" :disabled="!(Number(l.netDisponible) > 0)" @click="ouvrirManuel('transfert', l)">Transférer</button>
+              <button type="button" class="btn btn-light btn-sm" :disabled="!(Number(l.physiqueDisponible) > 0 || Number(l.quarantaine) > 0)" @click="ouvrirManuel('rebut', l)">Rebut</button>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -130,7 +199,13 @@ async function enregistrerReprise() {
             <td class="num">{{ qte(m.quantite) }}</td>
             <td class="num">{{ ariary(m.coutUnitaire) }}</td>
             <td class="num">{{ ariary(m.valeur) }}</td>
-            <td class="small">{{ m.typeOrigine }}<span v-if="m.motif" class="cell-sub">{{ m.motif }}</span></td>
+            <td class="small">
+              <router-link v-if="lienOrigine(m)" :to="lienOrigine(m)">{{ m.origineDocReference }}</router-link>
+              <span v-else-if="m.origineDocReference">{{ m.origineDocReference }}</span>
+              <span v-else>{{ ORIGINES[m.typeOrigine] || m.typeOrigine }}</span>
+              <span v-if="m.origineDocReference" class="muted"> · {{ ORIGINES[m.typeOrigine] || m.typeOrigine }}</span>
+              <span v-if="m.motif" class="cell-sub">{{ m.motif }}</span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -139,6 +214,46 @@ async function enregistrerReprise() {
       <Pagination v-if="mvts" :page="mvts.page" :total-pages="mvts.totalPages" :total-elements="mvts.totalElements" @changer="(p) => { pageMvt = p; chargerMouvements() }" />
     </div>
   </section>
+
+  <Modal v-if="manuel" :titre="manuel.mode === 'transfert' ? 'Transférer du stock' : 'Mettre au rebut'" @fermer="manuel = null">
+    <div v-if="erreurManuel" class="alert alert-danger">{{ erreurManuel }}</div>
+    <p class="small muted">
+      <b>{{ manuel.ligne.sku }} — {{ manuel.ligne.libelleArticle }}</b> · {{ manuel.ligne.libelleDepot }}<br>
+      <template v-if="manuel.mode === 'transfert'">Déplace le stock vers un autre emplacement ou un autre dépôt : la quantité totale ne change pas, la valeur suit au CUMP du dépôt de départ.</template>
+      <template v-else>Sort définitivement du stock un article inutilisable (casse, péremption…) : la perte est valorisée au CUMP, nulle depuis la quarantaine.</template>
+    </p>
+    <div class="form-grid">
+      <div :class="manuel.mode === 'rebut' ? 'full' : ''">
+        <label class="form-label" for="ms">Emplacement de départ</label>
+        <select id="ms" v-model="manuel.idEmplacementSource" class="form-select">
+          <option v-for="e in sourcesManuel" :key="e.id" :value="e.id">{{ e.codeDepot }} / {{ e.libelle }} ({{ e.type === 'QUARANTAINE' ? 'quarantaine' : 'disponible' }})</option>
+        </select>
+      </div>
+      <div v-if="manuel.mode === 'transfert'">
+        <label class="form-label" for="md">Emplacement d'arrivée</label>
+        <select id="md" v-model="manuel.idEmplacementDestination" class="form-select">
+          <option :value="null" disabled>Choisir…</option>
+          <option v-for="e in destinationsManuel" :key="e.id" :value="e.id">{{ e.codeDepot }} / {{ e.libelle }} ({{ e.type === 'QUARANTAINE' ? 'quarantaine' : 'disponible' }})</option>
+        </select>
+      </div>
+      <div class="full">
+        <label class="form-label" for="mq">Quantité ({{ manuel.ligne.uniteBase }})</label>
+        <input id="mq" v-model.number="manuel.quantite" type="number" min="0" step="any" class="form-control">
+        <span v-if="maxManuel !== null" class="form-text">Au plus {{ qte(maxManuel) }} {{ manuel.ligne.uniteBase }} {{ sourceManuel?.type === 'QUARANTAINE' ? 'en quarantaine' : 'disponibles' }} dans ce dépôt.</span>
+      </div>
+      <div class="full">
+        <label class="form-label" for="mm">Motif <span class="muted">(obligatoire)</span></label>
+        <textarea id="mm" v-model="manuel.motif" rows="2" class="form-control" :placeholder="manuel.mode === 'transfert' ? 'Ex. : réapprovisionnement du site de Tamatave' : 'Ex. : écrans cassés pendant la manutention'"></textarea>
+        <span class="form-text">Seule justification de ce mouvement : il est tracé avec votre nom et la date.</span>
+      </div>
+    </div>
+    <template #pied>
+      <button type="button" class="btn btn-light" @click="manuel = null">Annuler</button>
+      <button type="button" :class="['btn', manuel.mode === 'rebut' ? 'btn-danger' : 'btn-primary']" :disabled="!manuelValide || envoiManuel" @click="enregistrerManuel">
+        {{ manuel.mode === 'transfert' ? 'Transférer' : 'Mettre au rebut' }}
+      </button>
+    </template>
+  </Modal>
 
   <Modal v-if="reprise" titre="Reprise de stock initial" @fermer="reprise = null">
     <div v-if="erreurReprise" class="alert alert-danger">{{ erreurReprise }}</div>
@@ -168,3 +283,8 @@ async function enregistrerReprise() {
     </template>
   </Modal>
 </template>
+
+<style scoped>
+.actions-cell { white-space: nowrap; text-align: right; }
+.actions-cell .btn + .btn { margin-left: 4px; }
+</style>

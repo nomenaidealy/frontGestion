@@ -34,6 +34,7 @@ async function charger() {
 // ------------------------------------------------------------------ Avenants
 const modifiable = computed(() => ['VALIDE', 'ENVOYE', 'PARTIELLEMENT_RECU'].includes(bc.value?.entete.etat))
 const enCours = computed(() => avenants.value.some((a) => ['BROUILLON', 'EN_ATTENTE_FINANCE', 'EN_ATTENTE_DG'].includes(a.etat)))
+const peutVoirReceptions = peut('appro.receptions.consulter')
 const peutProposer = computed(() => modifiable.value && !enCours.value && peut('appro.avenants.creer'))
 
 const proposition = ref(null)
@@ -191,7 +192,7 @@ async function confirmerMotif() {
               <thead><tr><th>Référence</th><th>BL</th><th>Date</th><th>État</th></tr></thead>
               <tbody>
                 <tr v-for="r in bc.receptions" :key="r.id">
-                  <td><RouterLink :to="`/appro/receptions/${r.id}`" class="cell-main">{{ r.reference }}</RouterLink></td>
+                  <td><RouterLink v-if="peutVoirReceptions" :to="`/appro/receptions/${r.id}`" class="cell-main">{{ r.reference }}</RouterLink><span v-else class="cell-main">{{ r.reference }}</span></td>
                   <td>{{ r.numBl }}</td>
                   <td>{{ dateFr(r.dateReception) }}</td>
                   <td><Statut type="reception" :valeur="r.etat" /></td>

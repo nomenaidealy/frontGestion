@@ -15,6 +15,7 @@ const { peut } = useAuth()
 const toast = useToast()
 const peutEcrire = peut('appro.fournisseurs.gerer')
 const peutVoirRibs = peut('appro.fournisseurs.ribs.consulter')
+const peutVoirTarifs = peut('appro.tarifs.consulter')
 const peutGererRibs = peut('appro.fournisseurs.ribs.gerer')
 const TYPES = { FOURNISSEUR: 'Fournisseur', CLIENT: 'Client', MIXTE: 'Fournisseur et client' }
 
@@ -153,7 +154,7 @@ async function enregistrerRib() {
             <td class="num">{{ t.noteQualite }} / 20</td>
             <td><Statut type="tiers" :valeur="t.statut" /></td>
             <td class="right nowrap">
-              <RouterLink :to="{ path: '/appro/tarifs', query: { fournisseur: t.id } }" class="btn btn-sm btn-light me-1" @click.stop>Tarifs</RouterLink>
+              <RouterLink v-if="peutVoirTarifs" :to="{ path: '/appro/tarifs', query: { fournisseur: t.id } }" class="btn btn-sm btn-light me-1" @click.stop>Tarifs</RouterLink>
               <button v-if="peutVoirRibs" type="button" class="btn btn-sm btn-light me-1" @click.stop="ouvrirRibs(t)">RIB</button>
               <button v-if="peutEcrire" type="button" class="btn btn-sm btn-light" @click.stop="basculer(t)">{{ t.statut === 'ACTIF' ? 'Désactiver' : 'Réactiver' }}</button>
             </td>

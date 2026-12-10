@@ -45,6 +45,10 @@ onMounted(charger)
 const wf = computed(() => comp.value?.workflow || {})
 const actions = computed(() => wf.value.actions || {})
 const avis = computed(() => wf.value.avisCourant || null)
+// Aperçu en direct de l'enveloppe touchée (unité d'imputation × exercice × nature), visible avant l'avis
+const bud = computed(() => wf.value.budget || null)
+const NATURES_BUDGET = { APPROVISIONNEMENT: 'Approvisionnement', INVESTISSEMENT: 'Investissement' }
+const budgetInsuffisant = computed(() => !!bud.value && (!bud.value.budgetExistant || Number(bud.value.disponibleApres) < 0))
 const fournisseurs = computed(() => [...(comp.value?.classement || [])].sort((a, b) => (a.rang ?? 99) - (b.rang ?? 99)))
 const recommandee = computed(() => fournisseurs.value.find((o) => o.idProforma === wf.value.idProformaRecommandee) || null)
 const allotissement = computed(() => comp.value?.mode === 'ALLOTISSEMENT')
@@ -253,13 +257,29 @@ async function escalader() {
       <!-- Avis Finance (RG-CON-07..09) -->
       <section class="panel">
         <div class="panel-head"><h2>Avis Finance</h2></div>
-        <div v-if="!avis" class="panel-body"><p class="muted small mb-0">Aucun avis émis pour le moment.</p></div>
+        <div v-if="!avis" class="panel-body">
+          <p class="muted small">Aucun avis émis pour le moment. Situation actuelle du budget concerné :</p>
+          <template v-if="bud">
+            <p class="small mb-2">
+              Budget <b>{{ NATURES_BUDGET[bud.natureRetenue] || bud.natureRetenue }}</b> · {{ bud.uniteLibelle || bud.uniteCode }} ({{ bud.uniteCode }}) · exercice {{ bud.exercice }}
+            </p>
+            <dl class="facts">
+              <div><dt>Budget validé</dt><dd>{{ bud.budgetExistant ? ariary(bud.budgetValide) : 'Aucun' }}</dd></div>
+              <div><dt>Engagé (BC)</dt><dd>{{ ariary(bud.engage) }}</dd></div>
+              <div><dt>Disponible</dt><dd>{{ ariary(bud.disponible) }}</dd></div>
+              <div><dt>Offre recommandée HT</dt><dd>{{ ariary(bud.montantAchatHt) }}</dd></div>
+              <div><dt>Disponible après</dt><dd :style="Number(bud.disponibleApres) < 0 ? 'color:var(--sirh-danger)' : ''">{{ ariary(bud.disponibleApres) }}</dd></div>
+            </dl>
+            <div v-for="(a, i) in bud.alertes" :key="i" class="alert alert-warning small mt-2 mb-0">{{ a }}</div>
+          </template>
+        </div>
         <div v-else class="panel-body">
           <p class="d-flex flex-wrap align-items-center gap-2">
             <span class="status" :class="avisTon(avis.avis)">{{ avisLib(avis.avis) }}</span>
             <span class="small muted">le {{ dateHeure(avis.dateAvis) }}<template v-if="avis.mentionDelegation"> · {{ avis.mentionDelegation }}</template></span>
           </p>
           <p class="small">{{ avis.motif }}</p>
+          <p v-if="bud" class="small muted mb-2">Situation au moment de l'avis · budget {{ NATURES_BUDGET[bud.natureRetenue] || bud.natureRetenue }} · {{ bud.uniteCode }} · {{ bud.exercice }}</p>
           <dl class="facts">
             <div><dt>Budget validé</dt><dd>{{ ariary(avis.budget) }}</dd></div>
             <div><dt>Engagé</dt><dd>{{ ariary(avis.engage) }}</dd></div>
@@ -445,9 +465,25 @@ async function escalader() {
     <Modal v-if="avisForm" titre="Avis budgétaire Finance" @fermer="avisForm = null">
       <div v-if="avisForm.erreur" class="alert alert-danger">{{ avisForm.erreur }}</div>
       <p v-if="recommandee" class="small">Offre recommandée : <b>{{ recommandee.fournisseur }}</b> — {{ ariary(wf.montantRecommandeHt ?? recommandee.montantTotalHt) }} HT.</p>
+      <div v-if="bud" class="budget-apercu">
+        <p class="small mb-2">
+          Imputation : budget <b>{{ NATURES_BUDGET[bud.natureRetenue] || bud.natureRetenue }}</b> de <b>{{ bud.uniteLibelle || bud.uniteCode }}</b> ({{ bud.uniteCode }}), exercice <b>{{ bud.exercice }}</b>
+          <span class="muted"> · {{ bud.nbLignes }} ligne(s)<template v-if="bud.nbLignesImmobilisation">, dont {{ bud.nbLignesImmobilisation }} immobilisation(s)</template></span>
+        </p>
+        <table class="table table-sm mb-2">
+          <tbody>
+            <tr><td>Budget validé</td><td class="num">{{ bud.budgetExistant ? ariary(bud.budgetValide) : 'Aucun' }}</td></tr>
+            <tr><td>− Engagé (bons de commande)</td><td class="num">{{ ariary(bud.engage) }}</td></tr>
+            <tr><td>= Disponible</td><td class="num"><b>{{ ariary(bud.disponible) }}</b></td></tr>
+            <tr><td>− Offre recommandée HT</td><td class="num">{{ ariary(bud.montantAchatHt) }}</td></tr>
+            <tr><td>= Disponible après achat</td><td class="num"><b :style="Number(bud.disponibleApres) < 0 ? 'color:var(--sirh-danger)' : ''">{{ ariary(bud.disponibleApres) }}</b></td></tr>
+          </tbody>
+        </table>
+        <div v-for="(a, i) in bud.alertes" :key="i" class="alert alert-warning small mb-2">{{ a }}</div>
+      </div>
       <div class="choice">
-        <label v-for="(v, k) in AVIS_FINANCE" :key="k">
-          <input v-model="avisForm.avis" type="radio" name="avis" :value="k">
+        <label v-for="(v, k) in AVIS_FINANCE" :key="k" :class="{ 'opacity-50': k === 'FAVORABLE' && budgetInsuffisant }">
+          <input v-model="avisForm.avis" type="radio" name="avis" :value="k" :disabled="k === 'FAVORABLE' && budgetInsuffisant">
           <span><b>{{ v[0] }}</b></span>
         </label>
       </div>
@@ -534,3 +570,8 @@ async function escalader() {
     </Modal>
   </template>
 </template>
+
+<style scoped>
+.budget-apercu { border: 1px solid var(--sirh-line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.budget-apercu .table td { padding: 3px 0; }
+</style>

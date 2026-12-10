@@ -9,6 +9,7 @@ import Statut from '@/components/ui/Statut.vue'
 import Chargement from '@/components/ui/Chargement.vue'
 import Modal from '@/components/ui/Modal.vue'
 import Icon from '@/components/ui/Icon.vue'
+import { useAuth } from '@/composables/useAuth'
 
 const props = defineProps({ id: { type: [String, Number], required: true } })
 const toast = useToast()
@@ -19,6 +20,8 @@ const dialogue = ref(null) // { action: 'valider'|'refuser'|'annuler'|'annulerLi
 const texte = ref('')
 const erreurDialogue = ref('')
 const envoi = ref(false)
+
+const { peut } = useAuth()
 
 // Modale Servir sur stock / Arbitrage (RG-DA-05..06)
 const serviceStock = ref(null) // { ligne, emplacements: null | [], idEmplacementSource, qteAServir, passerReliquatAAcheter, commentaire, besoinRestant }
@@ -101,6 +104,11 @@ const regleEtat = computed(() => {
   if (actives.some((l) => l.etat === 'COMMANDEE')) return 'Au moins une ligne est commandée (les autres sont servies).'
   return d.dateReceptionInterne ? 'Toutes les lignes sont servies et la réception est confirmée.' : 'Toutes les lignes sont servies ; la réception interne reste à confirmer.'
 })
+
+
+
+const peutConsulter = computed(() =>
+  peut('appro.consultations.gerer') && da.value?.lignes?.some((l) => l.etat === 'A_ACHETER'))
 
 // ---------------------------------------------------------------- Confirmation réception interne (RG-DA-07)
 const DELAI_AUTO_CONFIRMATION_JOURS = 3
@@ -264,7 +272,11 @@ async function confirmerReception() {
       <button v-if="da.actions.peutRefuserN1" type="button" class="btn btn-outline-danger" @click="ouvrir('refuser')">Refuser</button>
       <button v-if="da.actions.peutValiderN1" type="button" class="btn btn-primary" @click="ouvrir('valider')"><Icon name="check" /> Valider</button>
       <button v-if="da.actions.peutConfirmerReception" type="button" class="btn btn-primary" :disabled="envoi" @click="confirmationReception = true"><Icon name="check" /> Confirmer la réception</button>
+      <RouterLink v-if="peutConsulter"
+            :to="{ path: '/appro/consultations', query: { nouvelle: 1, da: da.reference } }"
+            class="btn btn-primary"><Icon name="scale" /> Consulter</RouterLink>
       <button v-if="da.actions.peutAnnuler" type="button" class="btn btn-light" @click="ouvrir('annuler')">Annuler la demande</button>
+     
     </PageHeader>
 
     <div v-if="da.actions.peutValiderN1" class="alert alert-warning">Cette demande attend votre validation N+1.</div>
