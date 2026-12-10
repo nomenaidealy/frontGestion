@@ -78,6 +78,7 @@ const groupes = computed(() => [
       peut('appro.consultations.consulter') && { to: '/appro/consultations', icone: 'scale', libelle: 'Consultations' },
       peut('appro.commandes.consulter') && { to: '/appro/commandes', icone: 'truck', libelle: 'Bons de commande' },
       peut('appro.stocks.consulter') && { to: '/appro/stocks', icone: 'box', libelle: 'État des stocks' },
+      peut('appro.inventaires.consulter') && { to: '/appro/inventaires', icone: 'clipboard', libelle: 'Inventaires' },
       peut('appro.articles.consulter') && { to: '/appro/articles', icone: 'tag', libelle: 'Articles & Unités' },
       peut('appro.fournisseurs.consulter') && { to: '/appro/fournisseurs', icone: 'building', libelle: 'Fournisseurs' },
       peut('appro.fournisseurs.consulter') && { to: '/appro/tarifs', icone: 'tag', libelle: 'Tarifs fournisseur' },

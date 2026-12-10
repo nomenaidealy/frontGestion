@@ -35,6 +35,8 @@ export const DROITS = {
   // ---------------------------------------------------------------- A5 — Stocks
   'appro.stocks.consulter': ACTEURS_APPRO_ET_PILOTAGE,
   'appro.stocks.repriseInitiale': ['ADMIN', 'ResponsableAppro'],
+  'appro.inventaires.consulter': ACTEURS_APPRO_ET_PILOTAGE,
+  'appro.inventaires.gerer': ['ResponsableAppro', 'Magasinier'], // ouvrir, compter, rapprocher (validation : service)
 
   // ---------------------------------------------------------------- A0 — Référentiels
   'appro.articles.consulter': ACTEURS_APPRO_ET_PILOTAGE,
