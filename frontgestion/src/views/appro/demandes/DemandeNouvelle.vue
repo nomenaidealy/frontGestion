@@ -37,6 +37,7 @@ function nouvelleLigne() {
 const article = (id) => options.value?.articles.find((x) => x.id === id)
 const facteur = (l) => article(l.idArticle)?.unites.find((u) => u.idUnite === l.idUnite)?.facteur ?? 1
 const total = computed(() => form.lignes.reduce((s, l) => s + (Number(l.qteDemandee) || 0) * (Number(l.prixIndicatif) || 0), 0))
+const peutChoisirImputation = computed(() => options.value?.peutChoisirImputation === true)
 
 function choisirArticle(l) {
   const art = article(l.idArticle)
@@ -75,6 +76,7 @@ onMounted(async () => {
         })),
       })
     }
+    if (!options.value.peutChoisirImputation) form.idUniteImputation = null
     chargerCircuit()
   } catch (e) {
     erreurs.value = [e.message]
@@ -102,6 +104,7 @@ async function enregistrer(soumettre) {
   envoi.value = true
   const corps = {
     ...form,
+    idUniteImputation: peutChoisirImputation.value ? form.idUniteImputation : null,
     lignes: form.lignes.map((l) => ({ ...l, prixIndicatif: l.prixIndicatif === '' ? null : l.prixIndicatif, commentaire: l.commentaire || null })),
   }
   try {
@@ -147,12 +150,15 @@ async function enregistrer(soumettre) {
           <div class="form-section">
             <h3>Demande</h3>
             <div class="form-grid">
+              
+
               <div>
                 <label class="form-label" for="imp">Unité d'imputation {{ form.nature === 'MATIERE_PREMIERE' ? '(consommatrice)' : '' }}</label>
-                <select id="imp" v-model="form.idUniteImputation" class="form-select">
+                <select id="imp" v-model="form.idUniteImputation" class="form-select" :disabled="!peutChoisirImputation">
                   <option :value="null">Mon unité</option>
                   <option v-for="u in options.unitesOrga" :key="u.id" :value="u.id">{{ u.libelle }}<template v-if="u.uniteMere"> — {{ u.uniteMere }}</template></option>
                 </select>
+                <div v-if="!peutChoisirImputation" class="form-text">Votre demande est imputée sur le budget de votre unité.</div>
               </div>
               <div>
                 <label class="form-label" for="dep">Dépôt de livraison</label>
