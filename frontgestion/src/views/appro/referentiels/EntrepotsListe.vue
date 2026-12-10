@@ -166,17 +166,17 @@ async function basculerEmplacement(e) {
   <div v-if="erreur" class="alert alert-danger">{{ erreur }}</div>
   <Chargement v-if="depots === null" />
   <Vide v-else-if="!depots.length" titre="Aucun dépôt" texte="Créez une entité légale, un site puis un dépôt." />
-  <div v-else class="split">
+  <div v-else class="depots-split">
     <section class="panel">
-      <div class="panel-head"><h2>Dépôts</h2></div>
+      <div class="panel-head"><h2>Dépôts <span class="muted small">({{ depots.length }})</span></h2></div>
       <div class="list-group list-group-flush">
-        <button v-for="d in depots" :key="d.id" type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-                :class="{ 'list-group-item-primary': depotChoisi?.id === d.id }" @click="depotChoisi = d">
-          <span>
-            <b>{{ d.libelle }}</b> <span class="muted small">{{ d.code }}</span>
-            <span class="cell-sub">{{ d.siteLibelle }} · {{ d.entiteLegaleLibelle }}</span>
+        <button v-for="d in depots" :key="d.id" type="button" class="list-group-item list-group-item-action depot-item"
+                :class="{ active: depotChoisi?.id === d.id }" :aria-pressed="depotChoisi?.id === d.id" @click="depotChoisi = d">
+          <span class="depot-texte">
+            <span class="depot-nom">{{ d.libelle }} <code class="depot-code">{{ d.code }}</code></span>
+            <span class="depot-lieu">{{ d.siteLibelle }} · {{ d.entiteLegaleLibelle }}</span>
           </span>
-          <span class="d-flex gap-1">
+          <span class="depot-etats">
             <span v-if="manque(d).length" class="status ko" :title="`Manque : ${manque(d).join(', ')}`">Incomplet</span>
             <span v-if="!d.actif" class="status">Inactif</span>
           </span>
@@ -205,7 +205,7 @@ async function basculerEmplacement(e) {
       <template v-if="onglet === 'seuils'">
         <Chargement v-if="seuils === null" />
         <Vide v-else-if="!seuils.length" titre="Aucun seuil" texte="Définissez un minimum, un seuil d'alerte et un maximum par article pour déclencher les alertes de stock bas." />
-        <table v-else class="table">
+        <div v-else class="table-responsive"><table class="table">
           <thead><tr><th>Article</th><th class="num">Mini</th><th class="num">Alerte</th><th class="num">Maxi</th><th></th></tr></thead>
           <tbody>
             <tr v-for="x in seuils" :key="x.id">
@@ -221,10 +221,10 @@ async function basculerEmplacement(e) {
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </template>
       <Vide v-else-if="!emplacementsDuDepot.length" titre="Aucun emplacement" texte="Ajoutez au moins un emplacement Disponible et un Quarantaine." />
-      <table v-else-if="onglet === 'emplacements'" class="table">
+      <div v-else-if="onglet === 'emplacements'" class="table-responsive"><table class="table">
         <thead><tr><th>Code</th><th>Libellé</th><th>Type</th><th>Statut</th><th></th></tr></thead>
         <tbody>
           <tr v-for="e in emplacementsDuDepot" :key="e.id">
@@ -235,7 +235,7 @@ async function basculerEmplacement(e) {
             <td class="right"><button v-if="peutEcrire" type="button" class="btn btn-sm btn-light" @click="basculerEmplacement(e)">{{ e.actif ? 'Désactiver' : 'Réactiver' }}</button></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </section>
   </div>
 
@@ -291,3 +291,16 @@ async function basculerEmplacement(e) {
     </template>
   </Modal>
 </template>
+
+<style scoped>
+/* Liste étroite à gauche, fiche du dépôt (tableaux) dans la colonne large. */
+.depots-split { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.depots-split > .panel + .panel { margin-top: 0; }
+@media (max-width: 1000px) { .depots-split { grid-template-columns: minmax(0, 1fr); } }
+.depot-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; border-left: 0; border-right: 0; border-top: 0; }
+.depot-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.depot-nom { font-weight: 600; color: var(--sirh-ink); }
+.depot-code { font-size: var(--fs-xs); color: var(--sirh-muted); background: none; padding: 0; margin-left: 4px; }
+.depot-lieu { font-size: var(--fs-xs); color: var(--sirh-muted); overflow-wrap: anywhere; }
+.depot-etats { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; flex: none; }
+</style>
